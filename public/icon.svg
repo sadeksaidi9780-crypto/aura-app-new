@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#6366f1" stop-opacity="0.34" />
+      <stop offset="48%" stop-color="#38bdf8" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#09090b" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="ringGrad" x1="15%" y1="15%" x2="85%" y2="85%">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="50%" stop-color="#6366f1" />
+      <stop offset="100%" stop-color="#a855f7" />
+    </linearGradient>
+    <radialGradient id="coreOrb" cx="42%" cy="38%" r="58%">
+      <stop offset="0%" stop-color="#e0f2fe" />
+      <stop offset="32%" stop-color="#38bdf8" />
+      <stop offset="72%" stop-color="#6366f1" />
+      <stop offset="100%" stop-color="#4c1d95" />
+    </radialGradient>
+    <linearGradient id="neuralGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7dd3fc" />
+      <stop offset="100%" stop-color="#c084fc" />
+    </linearGradient>
+    <filter id="neonGlow" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="10" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Solid dark canvas matching #09090b -->
+  <rect width="512" height="512" rx="112" fill="#09090b" />
+  <circle cx="256" cy="256" r="230" fill="url(#bgGlow)" />
+
+  <!-- Outer orbital energy rings (within 80% safe zone) -->
+  <circle cx="256" cy="256" r="168" fill="none" stroke="url(#ringGrad)" stroke-width="5" stroke-opacity="0.38" />
+  <ellipse cx="256" cy="256" rx="176" ry="96" transform="rotate(-28 256 256)" fill="none" stroke="url(#ringGrad)" stroke-width="4" stroke-opacity="0.65" filter="url(#neonGlow)" />
+  <ellipse cx="256" cy="256" rx="176" ry="96" transform="rotate(28 256 256)" fill="none" stroke="url(#ringGrad)" stroke-width="4" stroke-opacity="0.65" filter="url(#neonGlow)" />
+
+  <!-- Glowing central AI brain/orb core -->
+  <circle cx="256" cy="256" r="98" fill="url(#coreOrb)" filter="url(#neonGlow)" />
+  <circle cx="256" cy="256" r="98" fill="none" stroke="#bae6fd" stroke-opacity="0.45" stroke-width="2.5" />
+
+  <!-- Stylized neural brain symmetry inside orb -->
+  <g fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.92">
+    <path d="M256 186 V326" stroke-opacity="0.6" />
+    <!-- Left hemisphere -->
+    <path d="M248 198 C222 198 206 216 208 238 C194 246 192 270 206 280 C206 302 224 316 248 314" />
+    <path d="M248 232 C232 232 224 242 226 256 C226 268 234 278 248 278" />
+    <!-- Right hemisphere -->
+    <path d="M264 198 C290 198 306 216 304 238 C318 246 320 270 306 280 C306 302 288 316 264 314" />
+    <path d="M264 232 C280 232 288 242 286 256 C286 268 278 278 264 278" />
+  </g>
+
+  <!-- Neural synapse nodes -->
+  <g fill="url(#neuralGrad)" filter="url(#neonGlow)">
+    <circle cx="116" cy="184" r="9" />
+    <circle cx="396" cy="184" r="9" />
+    <circle cx="116" cy="328" r="9" />
+    <circle cx="396" cy="328" r="9" />
+    <circle cx="256" cy="88" r="9" />
+    <circle cx="256" cy="424" r="9" />
+  </g>
+</svg>
