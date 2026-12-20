@@ -1,0 +1,6 @@
+{
+  "name": "Aura AI - Your Smart Friend",
+  "description": "A modern, luxury, futuristic 2026 AI Assistant featuring live multilingual voice & text chat, Smart Home Architect, Voice Fitness & Meal Coach, and Kids Smart Tutor.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
