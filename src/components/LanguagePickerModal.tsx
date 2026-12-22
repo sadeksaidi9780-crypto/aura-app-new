@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from "react";
-import { Check, Globe, Plus, Search, X } from "lucide-react";
+import React from "react";
+import { Check, Globe, X } from "lucide-react";
 import { WORLD_LANGUAGES } from "../data/worldLanguages";
 import { getTranslations } from "../i18n";
 
@@ -16,31 +16,9 @@ export const LanguagePickerModal: React.FC<LanguagePickerModalProps> = ({
   selectedLanguage,
   onSelectLanguage,
 }) => {
-  const [query, setQuery] = useState("");
-
   const t = getTranslations(selectedLanguage);
 
-  const filteredLanguages = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return WORLD_LANGUAGES;
-    return WORLD_LANGUAGES.filter(
-      (lang) =>
-        lang.label.toLowerCase().includes(q) ||
-        lang.nativeLabel.toLowerCase().includes(q) ||
-        lang.id.toLowerCase().includes(q) ||
-        lang.bcp47.toLowerCase().includes(q)
-    );
-  }, [query]);
-
   if (!isOpen) return null;
-
-  const trimmedQuery = query.trim();
-  const hasExactMatch = WORLD_LANGUAGES.some(
-    (l) =>
-      l.id.toLowerCase() === trimmedQuery.toLowerCase() ||
-      l.label.toLowerCase() === trimmedQuery.toLowerCase() ||
-      l.nativeLabel.toLowerCase() === trimmedQuery.toLowerCase()
-  );
 
   return (
     <div
@@ -89,66 +67,9 @@ export const LanguagePickerModal: React.FC<LanguagePickerModalProps> = ({
           </button>
         </div>
 
-        {/* Search Input */}
-        <div
-          style={{ borderColor: "var(--aura-border)" }}
-          className="p-4 border-b"
-        >
-          <div
-            style={{
-              backgroundColor: "var(--aura-bg)",
-              borderColor: "var(--aura-border)",
-            }}
-            className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl border"
-          >
-            <Search className="w-4 h-4 aura-text-muted shrink-0" />
-            <input
-              type="text"
-              autoFocus
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="ابحث عن أي لغة أو اكتب اسم اللغة (مثل: العربية، Kurdish، Tamazight، 中文)..."
-              className="w-full bg-transparent border-0 outline-none text-sm aura-text placeholder:text-[var(--aura-text-muted)]"
-            />
-            {query && (
-              <button
-                type="button"
-                onClick={() => setQuery("")}
-                className="aura-text-muted hover:opacity-80"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
-          </div>
-        </div>
-
         {/* Languages Grid */}
         <div className="p-4 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {trimmedQuery && !hasExactMatch && (
-            <button
-              type="button"
-              onClick={() => {
-                onSelectLanguage(trimmedQuery);
-                setQuery("");
-                onClose();
-              }}
-              style={{
-                borderColor: "var(--aura-accent)",
-                backgroundColor: "var(--aura-accent-soft)",
-              }}
-              className="sm:col-span-2 min-h-[48px] px-4 py-2.5 rounded-2xl border flex items-center justify-between gap-2 text-start hover:brightness-110 transition-all"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <Plus className="w-4 h-4 aura-accent-text shrink-0" />
-                <span className="text-sm font-semibold aura-text truncate">
-                  تفعيل هذه اللغة فوراً: "{trimmedQuery}"
-                </span>
-              </div>
-              <span className="text-xs aura-accent-text shrink-0">لغة مخصصة</span>
-            </button>
-          )}
-
-          {filteredLanguages.map((lang) => {
+          {WORLD_LANGUAGES.map((lang) => {
             const isSelected =
               selectedLanguage.toLowerCase() === lang.id.toLowerCase();
             return (
@@ -157,7 +78,6 @@ export const LanguagePickerModal: React.FC<LanguagePickerModalProps> = ({
                 type="button"
                 onClick={() => {
                   onSelectLanguage(lang.id);
-                  setQuery("");
                   onClose();
                 }}
                 style={{

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, ChevronUp, Globe, Palette, X } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Globe, Palette, Scan, X } from "lucide-react";
 import { findLanguageOption } from "../data/worldLanguages";
 import { getTranslations } from "../i18n";
 import { AppTab } from "../types";
@@ -10,6 +10,7 @@ import {
 } from "../utils/theme";
 import { getThemeCopy } from "../utils/themeTranslations";
 import { LanguagePickerModal } from "./LanguagePickerModal";
+import { AuraLogo } from "./AuraLogo";
 import { PWAInstallButton } from "./PWAInstallButton";
 
 interface TopBarProps {
@@ -20,6 +21,8 @@ interface TopBarProps {
   themeSettings: StoredThemeSettings;
   onSelectThemePreset: (preset: ThemePresetDefinition) => void;
   onOpenThemeCustomizer: () => void;
+  isSmartLensOpen?: boolean;
+  onOpenSmartLens: () => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -30,6 +33,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   themeSettings,
   onSelectThemePreset,
   onOpenThemeCustomizer,
+  isSmartLensOpen = false,
+  onOpenSmartLens,
 }) => {
   const [isLangModalOpen, setIsLangModalOpen] = useState(false);
   const [isColorPickerOpen, setIsColorPickerOpen] = useState(false);
@@ -65,16 +70,17 @@ export const TopBar: React.FC<TopBarProps> = ({
     <>
       <div ref={headerWrapperRef} className="sticky top-0 z-30">
         <header className="h-14 aura-header-bar transition-colors duration-200">
-          <div className="max-w-6xl mx-auto h-full px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
+          <div className="max-w-6xl mx-auto h-full px-2 sm:px-6 flex items-center justify-between gap-1 sm:gap-3">
             <button
               type="button"
               onClick={() => onSelectTab("chat")}
-              className="text-base sm:text-lg font-semibold tracking-tight aura-text font-display whitespace-nowrap shrink-0 hover:opacity-80 transition-opacity select-none"
+              className="flex items-center gap-1.5 sm:gap-2 text-sm sm:text-lg font-semibold tracking-tight aura-text font-display whitespace-nowrap shrink-0 hover:opacity-85 transition-opacity select-none"
             >
-              {t.brand}
+              <AuraLogo className="w-6 h-6 sm:w-7 sm:h-7 shrink-0" />
+              <span>{t.brand}</span>
             </button>
 
-            <nav className="hidden md:flex items-center gap-4 lg:gap-6 text-sm font-medium">
+            <nav className="hidden md:flex items-center gap-2.5 lg:gap-5 text-xs lg:text-sm font-medium">
               {navItems.map((item) => {
                 const isActive = activeTab === item.id;
                 return (
@@ -94,27 +100,43 @@ export const TopBar: React.FC<TopBarProps> = ({
               })}
             </nav>
 
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onOpenSmartLens}
+              aria-label={t.topBar.smartLensLabel}
+              aria-pressed={isSmartLensOpen}
+              title={t.topBar.smartLensLabel}
+              className={`h-8 sm:h-9 px-2 sm:px-3 rounded-full text-[11px] sm:text-sm font-semibold flex items-center gap-1 sm:gap-1.5 transition-all whitespace-nowrap shrink-0 max-w-[114px] sm:max-w-none ${
+                isSmartLensOpen
+                  ? "aura-btn-primary border border-transparent"
+                  : "aura-btn-secondary hover:opacity-90"
+              }`}
+            >
+              <Scan className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+              <span className="truncate">{t.topBar.smartLensLabel}</span>
+            </button>
+
+            <div className="flex items-center gap-1 sm:gap-2 shrink-0">
               <PWAInstallButton selectedLanguage={selectedLanguage} />
 
               <button
                 type="button"
                 onClick={() => setIsColorPickerOpen((prev) => !prev)}
-                aria-label="ألوان الدردشة"
+                aria-label={t.topBar.chatColorsLabel}
                 aria-expanded={isColorPickerOpen}
-                title="تغيير لون الشاشة بالكامل"
-                className={`min-h-[36px] px-2.5 sm:px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 ${
+                title={t.topBar.fullScreenThemeTitle}
+                className={`h-8 sm:h-9 px-2 sm:px-3 rounded-full text-[11px] sm:text-sm font-semibold flex items-center gap-1 sm:gap-1.5 transition-all whitespace-nowrap shrink-0 max-w-[114px] sm:max-w-none ${
                   isColorPickerOpen
-                    ? "aura-btn-primary"
+                    ? "aura-btn-primary border border-transparent"
                     : "aura-btn-secondary hover:opacity-90"
                 }`}
               >
-                <Palette className="w-3.5 h-3.5 shrink-0" />
-                <span>ألوان الدردشة</span>
+                <Palette className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+                <span className="truncate">{t.topBar.chatColorsLabel}</span>
                 {isColorPickerOpen ? (
-                  <ChevronUp className="w-3 h-3 shrink-0" />
+                  <ChevronUp className="w-2.5 h-2.5 sm:w-3 sm:h-3 shrink-0" />
                 ) : (
-                  <ChevronDown className="w-3 h-3 shrink-0" />
+                  <ChevronDown className="w-2.5 h-2.5 sm:w-3 sm:h-3 shrink-0" />
                 )}
               </button>
 
@@ -123,11 +145,11 @@ export const TopBar: React.FC<TopBarProps> = ({
                 onClick={() => setIsLangModalOpen(true)}
                 aria-label={t.topBar.languageLabel}
                 title="جميع لغات العالم"
-                className="min-h-[36px] px-2.5 sm:px-3 py-1.5 rounded-xl aura-input text-xs sm:text-sm font-medium flex items-center gap-1.5 hover:opacity-90 transition-opacity whitespace-nowrap shrink-0 max-w-[140px] sm:max-w-[200px]"
+                className="h-8 sm:h-9 px-2 sm:px-3 rounded-full aura-input text-[11px] sm:text-sm font-medium flex items-center gap-1 sm:gap-1.5 hover:opacity-90 transition-opacity whitespace-nowrap shrink-0 max-w-[82px] sm:max-w-[180px]"
               >
-                <Globe className="w-4 h-4 aura-accent-text shrink-0" />
+                <Globe className="w-3.5 h-3.5 sm:w-4 sm:h-4 aura-accent-text shrink-0" />
                 <span className="truncate">{currentLang.nativeLabel}</span>
-                <ChevronDown className="w-3.5 h-3.5 aura-text-muted shrink-0" />
+                <ChevronDown className="w-3 h-3 sm:w-3.5 sm:h-3.5 aura-text-muted shrink-0" />
               </button>
             </div>
           </div>
@@ -141,13 +163,13 @@ export const TopBar: React.FC<TopBarProps> = ({
               color: "var(--aura-text)",
               boxShadow: "var(--aura-shadow-card)",
             }}
-            className="absolute inset-x-0 top-14 border-b z-40 animate-aura-enter transition-colors duration-200"
+            className="absolute inset-x-0 top-14 border-b z-40 animate-aura-enter transition-colors duration-200 max-h-[80vh] overflow-y-auto"
           >
             <div className="max-w-6xl mx-auto p-4 space-y-3 text-xs">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 font-semibold text-sm">
                   <Palette className="w-4 h-4 aura-accent-text shrink-0" />
-                  <span>تغيير لون الشاشة بالكامل</span>
+                  <span>{t.topBar.fullScreenThemeTitle}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
@@ -171,7 +193,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5">
                 {THEME_PRESETS.map((preset) => {
                   const isSelected = themeSettings.presetId === preset.id;
                   return (
