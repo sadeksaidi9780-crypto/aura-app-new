@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Outfit", system-ui, sans-serif;
-  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-display: "Noto Sans Arabic", "Google Sans", sans-serif;
+  --font-sans: "Noto Sans Arabic", "Google Sans", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
 
@@ -18,7 +18,8 @@
     --aura-input-bg: #1a1a1a;
     --aura-border: rgba(255, 255, 255, 0.12);
     --aura-border-accent: rgba(79, 124, 255, 0.4);
-    --aura-text: #ffffff;
+    --aura-text: #e3e3e3;
+    --aura-chat-ai-text: #e3e3e3;
     --aura-text-muted: #a1a1aa;
     --aura-accent: #4f7cff;
     --aura-accent-2: #6366f1;
@@ -30,8 +31,28 @@
     color-scheme: dark;
   }
 
+  html,
+  body,
+  input,
+  textarea,
+  button,
+  select,
+  p,
+  li,
+  h1,
+  h2,
+  h3,
+  h4,
+  a,
+  label {
+    font-family: "Noto Sans Arabic", "Google Sans", sans-serif !important;
+    letter-spacing: normal;
+  }
+
   body {
-    font-family: var(--font-sans);
+    font-family: "Noto Sans Arabic", "Google Sans", sans-serif !important;
+    line-height: 1.65;
+    letter-spacing: normal;
     background-color: var(--aura-bg);
     color: var(--aura-text);
     overflow-x: hidden;
@@ -39,9 +60,41 @@
   }
 
   h1, h2, h3, h4, .font-display {
-    font-family: var(--font-display);
+    font-family: "Noto Sans Arabic", "Google Sans", sans-serif !important;
+    letter-spacing: normal;
     text-wrap: balance;
   }
+}
+
+.aura-chat-message,
+.aura-chat-message *,
+.aura-ai-response,
+.aura-ai-response * {
+  font-family: "Noto Sans Arabic", "Google Sans", sans-serif !important;
+}
+
+.aura-chat-message {
+  font-size: 16px;
+  line-height: 1.65;
+}
+
+.aura-ai-response {
+  background-color: transparent;
+  color: var(--aura-chat-ai-text, #e3e3e3);
+  font-size: 16px;
+  line-height: 1.65;
+}
+
+.aura-chat-message p,
+.aura-ai-response p {
+  font-size: 16px;
+  line-height: 1.65;
+  margin-bottom: 12px;
+}
+
+.aura-chat-message p:last-child,
+.aura-ai-response p:last-child {
+  margin-bottom: 0;
 }
 
 /* Adaptive Glassmorphism & Surface Tokens */

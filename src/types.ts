@@ -80,28 +80,27 @@ export interface ChatMessage {
   languageCode?: string;
   isRtl?: boolean;
   timestamp: string;
+  isoDate?: string;
+  dateLabel?: string;
 }
 
 export interface PremiumProductInfo {
   id: PremiumModuleId;
   price: number;
-  imagePath: string;
+  imagePath?: string;
 }
 
 export const PREMIUM_PRODUCTS: Record<PremiumModuleId, PremiumProductInfo> = {
   cv: {
     id: "cv",
     price: 10,
-    imagePath: "/src/assets/images/cv_builder_hero_1797516611897.jpg",
   },
   animals: {
     id: "animals",
     price: 7,
-    imagePath: "/src/assets/images/kids_animals_hero_1797516610606.jpg",
   },
   vault: {
     id: "vault",
     price: 15,
-    imagePath: "/src/assets/images/secret_vault_hero_1797516610118.jpg",
   },
 };

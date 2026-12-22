@@ -4,6 +4,7 @@ import {
   SmartWriterTone,
   VaultCategoryId,
 } from "./types";
+import { findLanguageOption, isRtlLanguage } from "./data/worldLanguages";
 
 export interface AppTranslations {
   isRtl: boolean;
@@ -18,6 +19,9 @@ export interface AppTranslations {
   };
   topBar: {
     languageLabel: string;
+    smartLensLabel: string;
+    chatColorsLabel: string;
+    fullScreenThemeTitle: string;
   };
   unlockModal: {
     oneTimeBadge: string;
@@ -198,6 +202,9 @@ const EN: AppTranslations = {
   },
   topBar: {
     languageLabel: "Assistant Language",
+    smartLensLabel: "صوّر وافهم",
+    chatColorsLabel: "Chat Colors",
+    fullScreenThemeTitle: "Full-Screen Theme",
   },
   unlockModal: {
     oneTimeBadge: "One-Time Lifetime Unlock",
@@ -451,6 +458,9 @@ const AR: AppTranslations = {
   },
   topBar: {
     languageLabel: "لغة المساعد",
+    smartLensLabel: "صوّر وافهم",
+    chatColorsLabel: "ألوان الدردشة",
+    fullScreenThemeTitle: "تغيير لون الشاشة بالكامل",
   },
   unlockModal: {
     oneTimeBadge: "فتح مدى الحياة بدفعة واحدة",
@@ -511,7 +521,7 @@ const AR: AppTranslations = {
     placeholder: "اسأل أورا أي شيء بأي لغة...",
     send: "إرسال",
     welcomeMessage:
-      "أهلاً يا صديقي! أنا أورا، رفيقك الذكي. اكتب أو اضغط على الميكروفون بأي لغة—العربية أو الإنجليزية أو الفرنسية أو الإسبانية—وسأرد عليك فوراً.",
+      "مرحباً بكم. أنا أورا، مساعدكم الذكي. يمكنكم الكتابة أو استخدام الميكروفون بأي لغة—العربية أو الإنجليزية أو الفرنسية أو الإسبانية—وستحصلون على إجابة مباشرة وواضحة.",
     micUnsupported: "الميكروفون غير مدعوم في هذا المتصفح.",
     micDenied: "تم رفض إذن الميكروفون. لا يزال بإمكانك الكتابة للدردشة!",
     starters: [
@@ -702,7 +712,12 @@ const FR: AppTranslations = {
     animals: "Jeux & Art",
     vault: "Coffre Secret",
   },
-  topBar: { languageLabel: "Langue" },
+  topBar: {
+    languageLabel: "Langue",
+    smartLensLabel: "Scanner IA",
+    chatColorsLabel: "Couleurs du chat",
+    fullScreenThemeTitle: "Thème d'écran complet",
+  },
   unlockModal: {
     oneTimeBadge: "Accès à vie · Paiement unique",
     selectPayment: "Moyen de paiement",
@@ -904,7 +919,12 @@ const ES: AppTranslations = {
     animals: "Arte y Fauna",
     vault: "Bóveda PIN",
   },
-  topBar: { languageLabel: "Idioma" },
+  topBar: {
+    languageLabel: "Idioma",
+    smartLensLabel: "Escáner IA",
+    chatColorsLabel: "Colores del chat",
+    fullScreenThemeTitle: "Tema de pantalla completa",
+  },
   unlockModal: {
     oneTimeBadge: "Desbloqueo único de por vida",
     selectPayment: "Método de pago",
@@ -1105,7 +1125,12 @@ const DE: AppTranslations = {
     animals: "Tiere & Malen",
     vault: "Tresor",
   },
-  topBar: { languageLabel: "Sprache" },
+  topBar: {
+    languageLabel: "Sprache",
+    smartLensLabel: "Foto-Scanner",
+    chatColorsLabel: "Chat-Farben",
+    fullScreenThemeTitle: "Vollbild-Design",
+  },
   chat: {
     ...EN.chat,
     title: "Chat-Freund",
@@ -1129,7 +1154,12 @@ const JA: AppTranslations = {
     animals: "動物とお絵かき",
     vault: "秘密の金庫",
   },
-  topBar: { languageLabel: "言語" },
+  topBar: {
+    languageLabel: "言語",
+    smartLensLabel: "撮って理解",
+    chatColorsLabel: "チャットカラー",
+    fullScreenThemeTitle: "全画面テーマ",
+  },
   chat: {
     ...EN.chat,
     title: "チャット友",
@@ -1153,7 +1183,12 @@ const IT: AppTranslations = {
     animals: "Arte & Animali",
     vault: "Cassaforte",
   },
-  topBar: { languageLabel: "Lingua" },
+  topBar: {
+    languageLabel: "Lingua",
+    smartLensLabel: "Scatta e Capisci",
+    chatColorsLabel: "Colori della chat",
+    fullScreenThemeTitle: "Tema a schermo intero",
+  },
   chat: {
     ...EN.chat,
     title: "Amico Chat",
@@ -1177,7 +1212,12 @@ const PT: AppTranslations = {
     animals: "Arte e Animais",
     vault: "Cofre Secreto",
   },
-  topBar: { languageLabel: "Idioma" },
+  topBar: {
+    languageLabel: "Idioma",
+    smartLensLabel: "Foto e Entenda",
+    chatColorsLabel: "Cores do chat",
+    fullScreenThemeTitle: "Tema de tela inteira",
+  },
   chat: {
     ...EN.chat,
     title: "Amigo Chat",
@@ -1201,7 +1241,12 @@ const RU: AppTranslations = {
     animals: "Арт и звери",
     vault: "Сейф",
   },
-  topBar: { languageLabel: "Язык" },
+  topBar: {
+    languageLabel: "Язык",
+    smartLensLabel: "Умная камера",
+    chatColorsLabel: "Цвета чата",
+    fullScreenThemeTitle: "Тема во весь экран",
+  },
   chat: {
     ...EN.chat,
     title: "Чат-друг",
@@ -1225,7 +1270,12 @@ const ZH: AppTranslations = {
     animals: "绘画与动物",
     vault: "私密保险箱",
   },
-  topBar: { languageLabel: "语言" },
+  topBar: {
+    languageLabel: "语言",
+    smartLensLabel: "拍照即懂",
+    chatColorsLabel: "聊天颜色",
+    fullScreenThemeTitle: "全屏主题",
+  },
   chat: {
     ...EN.chat,
     title: "聊天伙伴",
@@ -1249,7 +1299,12 @@ const KO: AppTranslations = {
     animals: "그림과 동물",
     vault: "비밀 금고",
   },
-  topBar: { languageLabel: "언어" },
+  topBar: {
+    languageLabel: "언어",
+    smartLensLabel: "스마트 렌즈",
+    chatColorsLabel: "채팅 색상",
+    fullScreenThemeTitle: "전체 화면 테마",
+  },
   chat: {
     ...EN.chat,
     title: "채팅 친구",
@@ -1273,7 +1328,12 @@ const TR: AppTranslations = {
     animals: "Çizim & Hayvan",
     vault: "Gizli Kasa",
   },
-  topBar: { languageLabel: "Dil" },
+  topBar: {
+    languageLabel: "Dil",
+    smartLensLabel: "Çek ve Anla",
+    chatColorsLabel: "Sohbet Renkleri",
+    fullScreenThemeTitle: "Tam Ekran Tema",
+  },
   chat: {
     ...EN.chat,
     title: "Sohbet Dostu",
@@ -1297,7 +1357,12 @@ const HI: AppTranslations = {
     animals: "कला और पशु",
     vault: "गुप्त तिजोरी",
   },
-  topBar: { languageLabel: "भाषा" },
+  topBar: {
+    languageLabel: "भाषा",
+    smartLensLabel: "स्मार्ट लेंस",
+    chatColorsLabel: "चैट रंग",
+    fullScreenThemeTitle: "पूर्ण-स्क्रीन थीम",
+  },
   chat: {
     ...EN.chat,
     title: "चैट मित्र",
@@ -1322,7 +1387,12 @@ const UR: AppTranslations = {
     animals: "ڈرائنگ اور جانور",
     vault: "خفیہ والٹ",
   },
-  topBar: { languageLabel: "زبان" },
+  topBar: {
+    languageLabel: "زبان",
+    smartLensLabel: "تصویر اور سمجھ",
+    chatColorsLabel: "چیٹ کے رنگ",
+    fullScreenThemeTitle: "فل سکرین تھیم",
+  },
   chat: {
     ...AR.chat,
     title: "چیٹ دوست",
@@ -1347,7 +1417,12 @@ const FA: AppTranslations = {
     animals: "نقاشی و حیوانات",
     vault: "گاو‌صندوق مخفی",
   },
-  topBar: { languageLabel: "زبان" },
+  topBar: {
+    languageLabel: "زبان",
+    smartLensLabel: "عکس بگیر و بفهم",
+    chatColorsLabel: "رنگ‌های چت",
+    fullScreenThemeTitle: "تم تمام صفحه",
+  },
   chat: {
     ...AR.chat,
     title: "دوست گفتگو",
@@ -1371,10 +1446,13 @@ const ID_LANG: AppTranslations = {
     animals: "Seni & Hewan",
     vault: "Brankas Rahasia",
   },
-  topBar: { languageLabel: "Bahasa" },
+  topBar: {
+    languageLabel: "Bahasa",
+    smartLensLabel: "Foto & Pahami",
+    chatColorsLabel: "Warna Chat",
+    fullScreenThemeTitle: "Tema Layar Penuh",
+  },
 };
-
-import { findLanguageOption, isRtlLanguage } from "./data/worldLanguages";
 
 export function getTranslations(selectedLanguage: string): AppTranslations {
   let base: AppTranslations;

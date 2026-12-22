@@ -9,13 +9,17 @@ import { ChatFriendScreen } from "./components/ChatFriendScreen";
 import { CvBuilderScreen } from "./components/CvBuilderScreen";
 import { KidsAnimalsCanvasScreen } from "./components/KidsAnimalsCanvasScreen";
 import { OfflineIndicator } from "./components/OfflineIndicator";
-import { StartupAdSplash } from "./components/StartupAdSplash";
 import { SecretVaultScreen } from "./components/SecretVaultScreen";
+import { SmartLensModal } from "./components/SmartLensModal";
 import { SmartWriterScreen } from "./components/SmartWriterScreen";
 import { ThemeCustomizerModal } from "./components/ThemeCustomizerModal";
 import { TopBar } from "./components/TopBar";
 import { getTranslations } from "./i18n";
 import { AppTab } from "./types";
+import {
+  checkAndTriggerDueAppointments,
+  notifyServiceWorkerSync,
+} from "./utils/appointmentReminders";
 import {
   preloadKidsAnimalsDeck,
   resolveKidsLanguageKey,
@@ -37,7 +41,22 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>("chat");
   const [selectedLanguage, setSelectedLanguage] = useState<string>(() => {
     try {
-      return localStorage.getItem(STORAGE_LANG_KEY) || "auto";
+      const stored = localStorage.getItem(STORAGE_LANG_KEY);
+      if (stored) return stored;
+    } catch {
+      // ignore blocked storage and continue to navigator.language detection
+    }
+    try {
+      const navLang = (navigator.language || "").toLowerCase();
+      if (navLang.startsWith("ar")) return "Arabic";
+      if (navLang.startsWith("fr")) return "French";
+      if (navLang.startsWith("es")) return "Spanish";
+      if (navLang.startsWith("de")) return "German";
+      if (navLang.startsWith("ja")) return "Japanese";
+      if (navLang.startsWith("it")) return "Italian";
+      if (navLang.startsWith("pt")) return "Portuguese";
+      if (navLang.startsWith("tr")) return "Turkish";
+      return "auto";
     } catch {
       return "auto";
     }
@@ -48,7 +67,13 @@ export default function App() {
   );
   const [wasContrastAdjusted, setWasContrastAdjusted] = useState(false);
   const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
-  const [showStartupAd, setShowStartupAd] = useState(true);
+  const [isSmartLensModalOpen, setIsSmartLensModalOpen] = useState<boolean>(() => {
+    try {
+      return window.sessionStorage.getItem("snap_active") === "true";
+    } catch {
+      return false;
+    }
+  });
 
   const t = getTranslations(selectedLanguage);
 
@@ -74,6 +99,54 @@ export default function App() {
     if (langKey === "English") return;
     preloadKidsAnimalsDeck(langKey);
   }, [selectedLanguage]);
+
+  // Monitor Secret Vault appointment reminders globally & sync with Service Worker
+  useEffect(() => {
+    const runCheck = () => {
+      void checkAndTriggerDueAppointments(() => {
+        window.dispatchEvent(new Event("aura-appointments-updated"));
+      });
+    };
+    runCheck();
+    notifyServiceWorkerSync();
+    const intervalId = window.setInterval(runCheck, 15_000);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        runCheck();
+        notifyServiceWorkerSync();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, []);
+
+  // Re-sync Smart Lens persistent view if Android browser suspends/reloads tab during native Camera/Gallery capture
+  useEffect(() => {
+    const syncSnapState = () => {
+      try {
+        if (window.sessionStorage.getItem("snap_active") === "true") {
+          setIsSmartLensModalOpen(true);
+        }
+      } catch {
+        // ignore storage access errors
+      }
+    };
+    syncSnapState();
+    window.addEventListener("focus", syncSnapState);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        syncSnapState();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("focus", syncSnapState);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, []);
 
   const handleSelectPreset = (preset: ThemePresetDefinition) => {
     setThemeSettings({
@@ -134,6 +207,15 @@ export default function App() {
         themeSettings={themeSettings}
         onSelectThemePreset={handleSelectPreset}
         onOpenThemeCustomizer={() => setIsThemeModalOpen(true)}
+        isSmartLensOpen={isSmartLensModalOpen}
+        onOpenSmartLens={() => {
+          try {
+            window.sessionStorage.setItem("snap_active", "true");
+          } catch {
+            // ignore
+          }
+          setIsSmartLensModalOpen(true);
+        }}
       />
 
       <main
@@ -186,12 +268,6 @@ export default function App() {
         selectedLanguage={selectedLanguage}
       />
 
-      <StartupAdSplash
-        isOpen={showStartupAd}
-        onFinish={() => setShowStartupAd(false)}
-        selectedLanguage={selectedLanguage}
-      />
-
       <ThemeCustomizerModal
         isOpen={isThemeModalOpen}
         onClose={() => setIsThemeModalOpen(false)}
@@ -201,6 +277,22 @@ export default function App() {
         onSelectPreset={handleSelectPreset}
         onChangeColor={handleChangeColor}
         onResetDefault={handleResetTheme}
+      />
+
+      <SmartLensModal
+        isOpen={isSmartLensModalOpen}
+        onClose={() => {
+          try {
+            window.sessionStorage.removeItem("snap_active");
+            window.sessionStorage.removeItem("snap_image");
+            window.sessionStorage.removeItem("snap_action");
+            window.sessionStorage.removeItem("snap_result");
+          } catch {
+            // ignore
+          }
+          setIsSmartLensModalOpen(false);
+        }}
+        titleLabel={t.topBar.smartLensLabel}
       />
 
       <OfflineIndicator selectedLanguage={selectedLanguage} />
