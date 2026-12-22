@@ -192,18 +192,17 @@ export interface AppTranslations {
 const EN: AppTranslations = {
   isRtl: false,
   langCode: "en-US",
-  brand: "Aura AI",
+  brand: "AI Chat",
   tabs: {
-    chat: "Chat Friend",
-    cv: "CV Builder",
-    writer: "AI Writer",
-    animals: "Fun & Art",
-    vault: "Secret Vault",
+    chat: "Chat",
+    cv: "CV",
+    writer: "Write",
+    animals: "Art",
+    vault: "Vault",
   },
   topBar: {
     languageLabel: "Assistant Language",
-    smartLensLabel:     "Snap & Understand",
-
+    smartLensLabel: "Snap & Understand",
     chatColorsLabel: "Chat Colors",
     fullScreenThemeTitle: "Full-Screen Theme",
   },
@@ -211,7 +210,7 @@ const EN: AppTranslations = {
     oneTimeBadge: "One-Time Lifetime Unlock",
     selectPayment: "Select Payment Method",
     googlePlay: "Google Play",
-    auraCard: "Aura •••• 4291",
+    auraCard: "AI Chat •••• 4291",
     authorizing: "Authorizing One-Time Purchase...",
     payAndUnlock: (price) => `Pay $${price}.00 & Unlock`,
     unlockedToast: (title) => `Unlocked! Launching ${title}`,
@@ -258,22 +257,22 @@ const EN: AppTranslations = {
     transcribing: "Transcribing...",
     stopVoice: "Stop Voice",
     tryAnyLanguage: "Try Any Language",
-    companionHeader: "Aura Companion",
+    companionHeader: "AI Chat",
     subtitleHeader: "Multilingual Text & Voice",
     newChat: "New Chat",
-    replying: "Aura is typing...",
+    replying: "AI Chat is typing...",
     listen: "Listen",
-    placeholder: "Ask Aura anything in any language...",
+    placeholder: "Ask AI Chat anything in any language...",
     send: "Send",
     welcomeMessage:
-      "Hey friend! I'm Aura, your smart companion. Text or tap the microphone in any language—English, Arabic, French, Spanish, and more—and I'll reply right back.",
+      "Welcome! I'm AI Chat, your smart assistant. Text or tap the microphone in any language—English, Arabic, French, Spanish, and more—and I'll reply right back.",
     micUnsupported: "Microphone access is not supported in this browser.",
     micDenied: "Microphone permission was denied. You can still type to chat!",
     starters: [
       { label: "Plan a calm, productive evening", lang: "English" },
-      { label: "مرحباً أورا، ساعدني في تنظيم يومي", lang: "Arabic" },
-      { label: "Bonjour Aura, donne-moi une idée créative", lang: "French" },
-      { label: "Hola Aura, ¿cómo puedo mantener la motivación?", lang: "Spanish" },
+      { label: "مرحباً AI Chat، ساعدني في تنظيم يومي", lang: "Arabic" },
+      { label: "Bonjour AI Chat, donne-moi une idée créative", lang: "French" },
+      { label: "Hola AI Chat, ¿cómo puedo mantener la motivación?", lang: "Spanish" },
     ],
   },
   cv: {
@@ -301,7 +300,7 @@ const EN: AppTranslations = {
     targetLangLabel: "Target Company Language",
     generateBtn: "Build Professional CV",
     generatingBtn: "Drafting CV...",
-    typingLabel: "Aura is typing...",
+    typingLabel: "AI Chat is typing...",
     outputTitle: "Formatted Resume / CV",
     copyBtn: "Copy CV",
     copiedBtn: "Copied!",
@@ -361,7 +360,7 @@ const EN: AppTranslations = {
     sampleBtn: "Try Example",
     generateBtn: "Generate",
     generatingBtn: "Generating...",
-    typingLabel: "Aura is typing...",
+    typingLabel: "AI Chat is typing...",
     outputTitle: "Result",
     copyBtn: "Copy Result",
     copiedBtn: "Copied!",
@@ -449,13 +448,13 @@ const EN: AppTranslations = {
 const AR: AppTranslations = {
   isRtl: true,
   langCode: "ar-SA",
-  brand: "أورا AI",
+  brand: "AI Chat",
   tabs: {
-    chat: "صديق الدردشة",
-    cv: "صانع السيرة",
-    writer: "المساعد الذكي",
-    animals: "رسومات وحيوانات",
-    vault: "الخزنة السرية",
+    chat: "الدردشة",
+    cv: "السيرة",
+    writer: "الكتابة",
+    animals: "الرسومات",
+    vault: "الخزنة",
   },
   topBar: {
     languageLabel: "لغة المساعد",
@@ -467,7 +466,7 @@ const AR: AppTranslations = {
     oneTimeBadge: "فتح مدى الحياة بدفعة واحدة",
     selectPayment: "اختر وسيلة الدفع",
     googlePlay: "جوجل بلاي",
-    auraCard: "بطاقة أورا •••• 4291",
+    auraCard: "بطاقة AI Chat •••• 4291",
     authorizing: "جارٍ تأكيد عملية الشراء...",
     payAndUnlock: (price) => `ادفع $${price}.00 وافتح الميزة`,
     unlockedToast: (title) => `تم الفتح! جارٍ تشغيل ${title}`,
@@ -514,22 +513,22 @@ const AR: AppTranslations = {
     transcribing: "جارٍ تحويل الصوت...",
     stopVoice: "إيقاف الصوت",
     tryAnyLanguage: "جرّب أي لغة",
-    companionHeader: "رفيق أورا الذكي",
+    companionHeader: "AI Chat",
     subtitleHeader: "محادثة نصية وصوتية متعددة اللغات",
     newChat: "محادثة جديدة",
-    replying: "أورا تكتب الآن...",
+    replying: "AI Chat يكتب الآن...",
     listen: "استماع",
-    placeholder: "اسأل أورا أي شيء بأي لغة...",
+    placeholder: "اسأل AI Chat أي شيء بأي لغة...",
     send: "إرسال",
     welcomeMessage:
-      "مرحباً بكم. أنا أورا، مساعدكم الذكي. يمكنكم الكتابة أو استخدام الميكروفون بأي لغة—العربية أو الإنجليزية أو الفرنسية أو الإسبانية—وستحصلون على إجابة مباشرة وواضحة.",
+      "مرحباً بكم. أنا AI Chat، مساعدكم الذكي. يمكنكم الكتابة أو استخدام الميكروفون بأي لغة—العربية أو الإنجليزية أو الفرنسية أو الإسبانية—وستحصلون على إجابة مباشرة وواضحة.",
     micUnsupported: "الميكروفون غير مدعوم في هذا المتصفح.",
     micDenied: "تم رفض إذن الميكروفون. لا يزال بإمكانك الكتابة للدردشة!",
     starters: [
-      { label: "مرحباً أورا، ساعدني في تنظيم يومي", lang: "العربية" },
+      { label: "مرحباً AI Chat، ساعدني في تنظيم يومي", lang: "العربية" },
       { label: "اقترح لي روتيناً مسائياً هادئاً ومنتجاً", lang: "العربية" },
       { label: "Plan a calm, productive evening", lang: "English" },
-      { label: "Bonjour Aura, donne-moi une idée créative", lang: "Français" },
+      { label: "Bonjour AI Chat, donne-moi une idée créative", lang: "Français" },
     ],
   },
   cv: {
@@ -557,7 +556,7 @@ const AR: AppTranslations = {
     targetLangLabel: "لغة الشركة المستهدفة",
     generateBtn: "أنشئ السيرة الذاتية",
     generatingBtn: "جارٍ الصياغة...",
-    typingLabel: "أورا تكتب الآن...",
+    typingLabel: "AI Chat يكتب الآن...",
     outputTitle: "السيرة الذاتية المنسّقة",
     copyBtn: "نسخ السيرة",
     copiedBtn: "تم النسخ!",
@@ -617,7 +616,7 @@ const AR: AppTranslations = {
     sampleBtn: "تعبئة مثال",
     generateBtn: "توليد النتيجة",
     generatingBtn: "جارٍ التوليد...",
-    typingLabel: "أورا تكتب الآن...",
+    typingLabel: "AI Chat يكتب الآن...",
     outputTitle: "النتيجة الجاهزة",
     copyBtn: "نسخ النتيجة",
     copiedBtn: "تم النسخ!",
@@ -705,17 +704,17 @@ const AR: AppTranslations = {
 const FR: AppTranslations = {
   isRtl: false,
   langCode: "fr-FR",
-  brand: "Aura AI",
+  brand: "AI Chat",
   tabs: {
-    chat: "Ami Chat",
-    cv: "Créateur CV",
-    writer: "Rédacteur IA",
-    animals: "Jeux & Art",
-    vault: "Coffre Secret",
+    chat: "Chat",
+    cv: "CV",
+    writer: "Écrire",
+    animals: "Art",
+    vault: "Coffre",
   },
   topBar: {
     languageLabel: "Langue",
-    smartLensLabel: "Scanner IA",
+    smartLensLabel: "Capturer & Comprendre",
     chatColorsLabel: "Couleurs du chat",
     fullScreenThemeTitle: "Thème d'écran complet",
   },
@@ -723,7 +722,7 @@ const FR: AppTranslations = {
     oneTimeBadge: "Accès à vie · Paiement unique",
     selectPayment: "Moyen de paiement",
     googlePlay: "Google Play",
-    auraCard: "Aura •••• 4291",
+    auraCard: "AI Chat •••• 4291",
     authorizing: "Validation...",
     payAndUnlock: (price) => `Payer ${price},00 $ et débloquer`,
     unlockedToast: (title) => `Débloqué ! Lancement de ${title}`,
@@ -771,15 +770,15 @@ const FR: AppTranslations = {
     transcribing: "Transcription...",
     stopVoice: "Couper voix",
     tryAnyLanguage: "Essayer une langue",
-    companionHeader: "Compagnon Aura",
+    companionHeader: "AI Chat",
     subtitleHeader: "Texte & Voix Multilingue",
     newChat: "Nouveau chat",
-    replying: "Aura écrit...",
+    replying: "AI Chat écrit...",
     listen: "Écouter",
-    placeholder: "Demandez n'importe quoi à Aura...",
+    placeholder: "Demandez n'importe quoi à AI Chat...",
     send: "Envoyer",
     welcomeMessage:
-      "Salut mon ami ! Je suis Aura, ton compagnon intelligent. Écris ou parle dans n'importe quelle langue et je te réponds tout de suite.",
+      "Bienvenue ! Je suis AI Chat, votre assistant intelligent. Écrivez ou parlez dans n'importe quelle langue et je vous réponds tout de suite.",
   },
   cv: {
     ...EN.cv,
@@ -795,7 +794,7 @@ const FR: AppTranslations = {
     targetLangLabel: "Langue de l'entreprise",
     generateBtn: "Générer mon CV",
     generatingBtn: "Rédaction du CV...",
-    typingLabel: "Aura écrit...",
+    typingLabel: "AI Chat écrit...",
     outputTitle: "CV Formaté",
     copyBtn: "Copier le CV",
     copiedBtn: "Copié !",
@@ -848,7 +847,7 @@ const FR: AppTranslations = {
     sampleBtn: "Exemple",
     generateBtn: "Générer",
     generatingBtn: "Rédaction...",
-    typingLabel: "Aura écrit...",
+    typingLabel: "AI Chat écrit...",
     outputTitle: "Résultat",
     copyBtn: "Copier le résultat",
     copiedBtn: "Copié !",
@@ -912,13 +911,13 @@ const FR: AppTranslations = {
 const ES: AppTranslations = {
   isRtl: false,
   langCode: "es-ES",
-  brand: "Aura AI",
+  brand: "AI Chat",
   tabs: {
-    chat: "Amigo Chat",
-    cv: "Creador CV",
-    writer: "Redactor IA",
-    animals: "Arte y Fauna",
-    vault: "Bóveda PIN",
+    chat: "Chat",
+    cv: "CV",
+    writer: "Escribir",
+    animals: "Arte",
+    vault: "Bóveda",
   },
   topBar: {
     languageLabel: "Idioma",
@@ -930,7 +929,7 @@ const ES: AppTranslations = {
     oneTimeBadge: "Desbloqueo único de por vida",
     selectPayment: "Método de pago",
     googlePlay: "Google Play",
-    auraCard: "Aura •••• 4291",
+    auraCard: "AI Chat •••• 4291",
     authorizing: "Autorizando...",
     payAndUnlock: (price) => `Pagar $${price}.00 y desbloquear`,
     unlockedToast: (title) => `¡Desbloqueado! Iniciando ${title}`,
@@ -978,15 +977,15 @@ const ES: AppTranslations = {
     transcribing: "Transcribiendo...",
     stopVoice: "Parar voz",
     tryAnyLanguage: "Prueba cualquier idioma",
-    companionHeader: "Compañero Aura",
+    companionHeader: "AI Chat",
     subtitleHeader: "Texto y Voz Multilingüe",
     newChat: "Nuevo chat",
-    replying: "Aura está escribiendo...",
+    replying: "AI Chat está escribiendo...",
     listen: "Escuchar",
-    placeholder: "Pregúntale a Aura en cualquier idioma...",
+    placeholder: "Pregúntale a AI Chat en cualquier idioma...",
     send: "Enviar",
     welcomeMessage:
-      "¡Hola amigo! Soy Aura, tu compañero inteligente. Escribe o habla en cualquier idioma y te responderé al instante.",
+      "¡Bienvenido! Soy AI Chat, tu asistente inteligente. Escribe o habla en cualquier idioma y te responderé al instante.",
   },
   cv: {
     ...EN.cv,
@@ -1002,7 +1001,7 @@ const ES: AppTranslations = {
     targetLangLabel: "Idioma de la empresa",
     generateBtn: "Generar CV",
     generatingBtn: "Redactando CV...",
-    typingLabel: "Aura está escribiendo...",
+    typingLabel: "AI Chat está escribiendo...",
     outputTitle: "Currículum Formateado",
     copyBtn: "Copiar CV",
     copiedBtn: "¡Copiado!",
@@ -1055,7 +1054,7 @@ const ES: AppTranslations = {
     sampleBtn: "Ejemplo",
     generateBtn: "Generar",
     generatingBtn: "Generando...",
-    typingLabel: "Aura está escribiendo...",
+    typingLabel: "AI Chat está escribiendo...",
     outputTitle: "Resultado",
     copyBtn: "Copiar resultado",
     copiedBtn: "¡Copiado!",
@@ -1120,10 +1119,10 @@ const DE: AppTranslations = {
   ...EN,
   langCode: "de-DE",
   tabs: {
-    chat: "Chat-Freund",
-    cv: "Lebenslauf",
-    writer: "KI-Autor",
-    animals: "Tiere & Malen",
+    chat: "Chat",
+    cv: "CV",
+    writer: "Autor",
+    animals: "Kunst",
     vault: "Tresor",
   },
   topBar: {
@@ -1139,9 +1138,9 @@ const DE: AppTranslations = {
     voiceReady: "Stimme bereit",
     tapToTalk: "Sprechen",
     stopMic: "Mikro aus",
-    companionHeader: "Aura Begleiter",
+    companionHeader: "AI Chat Begleiter",
     subtitleHeader: "Text & Sprache weltweit",
-    replying: "Aura schreibt...",
+    replying: "AI Chat schreibt...",
   },
 };
 
@@ -1168,9 +1167,9 @@ const JA: AppTranslations = {
     voiceReady: "音声準備完了",
     tapToTalk: "話す",
     stopMic: "停止",
-    companionHeader: "Aura パートナー",
+    companionHeader: "AI Chat パートナー",
     subtitleHeader: "多言語テキスト＆音声",
-    replying: "Auraが入力中...",
+    replying: "AI Chatが入力中...",
   },
 };
 
@@ -1197,9 +1196,9 @@ const IT: AppTranslations = {
     voiceReady: "Voce pronta",
     tapToTalk: "Parla",
     stopMic: "Ferma",
-    companionHeader: "Compagno Aura",
+    companionHeader: "Compagno AI Chat",
     subtitleHeader: "Testo e Voce Multilingue",
-    replying: "Aura sta scrivendo...",
+    replying: "AI Chat sta scrivendo...",
   },
 };
 
@@ -1226,9 +1225,9 @@ const PT: AppTranslations = {
     voiceReady: "Voz pronta",
     tapToTalk: "Falar",
     stopMic: "Parar",
-    companionHeader: "Companheiro Aura",
+    companionHeader: "Companheiro AI Chat",
     subtitleHeader: "Texto e Voz Multilíngue",
-    replying: "Aura está digitando...",
+    replying: "AI Chat está digitando...",
   },
 };
 
@@ -1255,9 +1254,9 @@ const RU: AppTranslations = {
     voiceReady: "Голос готов",
     tapToTalk: "Говорить",
     stopMic: "Стоп",
-    companionHeader: "Помощник Aura",
+    companionHeader: "Помощник AI Chat",
     subtitleHeader: "Текст и голос на любом языке",
-    replying: "Aura печатает...",
+    replying: "AI Chat печатает...",
   },
 };
 
@@ -1284,9 +1283,9 @@ const ZH: AppTranslations = {
     voiceReady: "语音就绪",
     tapToTalk: "点击说话",
     stopMic: "停止",
-    companionHeader: "Aura 智能伙伴",
+    companionHeader: "AI Chat 智能伙伴",
     subtitleHeader: "支持全球语言文字与语音",
-    replying: "Aura 正在输入...",
+    replying: "AI Chat 正在输入...",
   },
 };
 
@@ -1313,9 +1312,9 @@ const KO: AppTranslations = {
     voiceReady: "음성 준비됨",
     tapToTalk: "말하기",
     stopMic: "중지",
-    companionHeader: "Aura 컴패니언",
+    companionHeader: "AI Chat 컴패니언",
     subtitleHeader: "전 세계 언어 지원",
-    replying: "Aura 입력 중...",
+    replying: "AI Chat 입력 중...",
   },
 };
 
@@ -1323,11 +1322,11 @@ const TR: AppTranslations = {
   ...EN,
   langCode: "tr-TR",
   tabs: {
-    chat: "Sohbet Dostu",
-    cv: "CV Oluştur",
-    writer: "YZ Yazar",
-    animals: "Çizim & Hayvan",
-    vault: "Gizli Kasa",
+    chat: "Sohbet",
+    cv: "CV",
+    writer: "Yazı",
+    animals: "Sanat",
+    vault: "Kasa",
   },
   topBar: {
     languageLabel: "Dil",
@@ -1342,9 +1341,9 @@ const TR: AppTranslations = {
     voiceReady: "Ses Hazır",
     tapToTalk: "Konuş",
     stopMic: "Durdur",
-    companionHeader: "Aura Asistan",
+    companionHeader: "AI Chat Asistan",
     subtitleHeader: "Tüm Dünya Dilleri Desteği",
-    replying: "Aura yazıyor...",
+    replying: "AI Chat yazıyor...",
   },
 };
 
@@ -1371,9 +1370,9 @@ const HI: AppTranslations = {
     voiceReady: "आवाज़ तैयार",
     tapToTalk: "बोलें",
     stopMic: "रोकें",
-    companionHeader: "Aura साथी",
+    companionHeader: "AI Chat साथी",
     subtitleHeader: "सभी विश्व भाषाएं समर्थित",
-    replying: "Aura लिख रहा है...",
+    replying: "AI Chat लिख रहा है...",
   },
 };
 
@@ -1401,9 +1400,9 @@ const UR: AppTranslations = {
     voiceReady: "آواز تیار ہے",
     tapToTalk: "بولنے کے لیے دبائیں",
     stopMic: "مائیک روکیں",
-    companionHeader: "اورا AI ساتھی",
+    companionHeader: "AI Chat ساتھی",
     subtitleHeader: "دنیا کی تمام زبانیں",
-    replying: "اورا لکھ رہا ہے...",
+    replying: "AI Chat لکھ رہا ہے...",
   },
 };
 
@@ -1431,9 +1430,9 @@ const FA: AppTranslations = {
     voiceReady: "صدا آماده است",
     tapToTalk: "برای صحبت ضربه بزنید",
     stopMic: "توقف میکروفون",
-    companionHeader: "همراه هوشمند اورا",
+    companionHeader: "AI Chat",
     subtitleHeader: "پشتیبانی از تمام زبان‌های دنیا",
-    replying: "اورا در حال نوشتن است...",
+    replying: "AI Chat در حال نوشتن است...",
   },
 };
 
@@ -1456,8 +1455,24 @@ const ID_LANG: AppTranslations = {
 };
 
 export function getTranslations(selectedLanguage: string): AppTranslations {
+  const normalized = (selectedLanguage || "").trim();
+  const shortFromAuto =
+    !normalized || normalized.toLowerCase() === "auto"
+      ? (typeof navigator !== "undefined" ? navigator.language || "en" : "en")
+          .slice(0, 2)
+          .toLowerCase()
+      : "";
+  const opt = findLanguageOption(normalized || "auto");
+  const iso2 = (
+    shortFromAuto ||
+    (opt.id !== "auto" ? opt.bcp47 : normalized) ||
+    "en"
+  )
+    .slice(0, 2)
+    .toLowerCase();
+
   let base: AppTranslations;
-  switch (selectedLanguage) {
+  switch (normalized) {
     case "Arabic":
       base = AR;
       break;
@@ -1504,21 +1519,39 @@ export function getTranslations(selectedLanguage: string): AppTranslations {
     case "Indonesian":
       base = ID_LANG;
       break;
-    default:
-      base = EN;
+    default: {
+      const byIso2: Record<string, AppTranslations> = {
+        ar: AR,
+        fr: FR,
+        es: ES,
+        de: DE,
+        ja: JA,
+        it: IT,
+        pt: PT,
+        ru: RU,
+        zh: ZH,
+        ko: KO,
+        tr: TR,
+        hi: HI,
+        ur: UR,
+        fa: FA,
+        id: ID_LANG,
+        en: EN,
+      };
+      base = byIso2[iso2] || EN;
       break;
+    }
   }
 
-  const opt = findLanguageOption(selectedLanguage);
   const resolvedRtl =
-    selectedLanguage === "auto"
+    normalized === "auto"
       ? base.isRtl
-      : Boolean(opt.isRtl || isRtlLanguage(selectedLanguage));
+      : Boolean(opt.isRtl || isRtlLanguage(normalized) || ["ar", "ur", "fa", "he", "ps", "ku"].includes(iso2));
 
   return {
     ...base,
     isRtl: resolvedRtl,
-    langCode: selectedLanguage === "auto" ? base.langCode : opt.bcp47,
+    langCode: normalized === "auto" ? base.langCode : opt.bcp47 || normalized,
   };
 }
 

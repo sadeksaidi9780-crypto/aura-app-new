@@ -19,7 +19,7 @@ if (rootEl) {
       </ErrorBoundary>
     );
   } catch (err) {
-    console.error("Fatal Aura AI startup error:", err);
+    console.error("Fatal AI Chat startup error:", err);
   }
 }
 

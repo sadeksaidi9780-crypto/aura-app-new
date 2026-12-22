@@ -125,6 +125,14 @@
   box-shadow: var(--aura-shadow-card);
 }
 
+.aura-card {
+  background-color: var(--aura-surface-glass);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid var(--aura-border);
+  box-shadow: var(--aura-shadow-card);
+}
+
 .aura-glass-elevated {
   background-color: var(--aura-surface-elevated);
   backdrop-filter: blur(26px);

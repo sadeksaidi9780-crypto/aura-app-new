@@ -1,6 +1,6 @@
 import { WORLD_LANGUAGES } from "./data/worldLanguages";
 
-export type AppTab = "chat" | "cv" | "writer" | "animals" | "vault";
+export type AppTab = "chat" | "cv" | "writer" | "floorplan" | "chef" | "tv" | "vault";
 
 export type PremiumModuleId = "cv" | "animals" | "vault";
 
@@ -23,12 +23,19 @@ export const CV_TARGET_LANGUAGES: Array<{
   nativeLabel: string;
   bcp47: string;
   isRtl?: boolean;
-}> = WORLD_LANGUAGES.filter((l) => l.id !== "auto").map((l) => ({
-  id: l.id,
-  nativeLabel: l.nativeLabel === l.label ? l.nativeLabel : `${l.nativeLabel} · ${l.label}`,
-  bcp47: l.bcp47,
-  isRtl: l.isRtl,
-}));
+}> = [
+  {
+    id: "auto",
+    nativeLabel: "Auto · Match Input Language · كشف تلقائي",
+    bcp47: "auto",
+  },
+  ...WORLD_LANGUAGES.filter((l) => l.id !== "auto").map((l) => ({
+    id: l.id,
+    nativeLabel: l.nativeLabel === l.label ? l.nativeLabel : `${l.nativeLabel} · ${l.label}`,
+    bcp47: l.bcp47,
+    isRtl: l.isRtl,
+  })),
+];
 
 export const SMART_WRITER_LANGUAGES: Array<{
   id: string;

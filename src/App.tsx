@@ -7,7 +7,10 @@ import { useEffect, useState } from "react";
 import { BottomNav } from "./components/BottomNav";
 import { ChatFriendScreen } from "./components/ChatFriendScreen";
 import { CvBuilderScreen } from "./components/CvBuilderScreen";
-import { KidsAnimalsCanvasScreen } from "./components/KidsAnimalsCanvasScreen";
+import { FloorPlanScreen } from "./components/FloorPlanScreen";
+import { RecipeChefScreen } from "./components/RecipeChefScreen";
+import { TvFixerScreen } from "./components/TvFixerScreen";
+import { TabErrorBoundary } from "./components/TabErrorBoundary";
 import { OfflineIndicator } from "./components/OfflineIndicator";
 import { SecretVaultScreen } from "./components/SecretVaultScreen";
 import { SmartLensModal } from "./components/SmartLensModal";
@@ -225,41 +228,47 @@ export default function App() {
             : "max-w-6xl px-4 sm:px-6 pt-5 pb-24"
         }`}
       >
-        {activeTab === "chat" && (
-          <ChatFriendScreen selectedLanguage={selectedLanguage} />
-        )}
+        <TabErrorBoundary tabKey={activeTab} selectedLanguage={selectedLanguage}>
+          {activeTab === "chat" && (
+            <ChatFriendScreen selectedLanguage={selectedLanguage} />
+          )}
 
-        {activeTab === "cv" && (
-          <CvBuilderScreen
-            hasAccess={true}
-            selectedLanguage={selectedLanguage}
-            onOpenPaywall={() => {}}
-          />
-        )}
+          {activeTab === "cv" && (
+            <CvBuilderScreen
+              hasAccess={true}
+              selectedLanguage={selectedLanguage}
+              onOpenPaywall={() => {}}
+            />
+          )}
 
-        {activeTab === "writer" && (
-          <SmartWriterScreen
-            hasAccess={true}
-            selectedLanguage={selectedLanguage}
-            onOpenPaywall={() => {}}
-          />
-        )}
+          {activeTab === "writer" && (
+            <SmartWriterScreen
+              hasAccess={true}
+              selectedLanguage={selectedLanguage}
+              onOpenPaywall={() => {}}
+            />
+          )}
 
-        {activeTab === "animals" && (
-          <KidsAnimalsCanvasScreen
-            hasAccess={true}
-            selectedLanguage={selectedLanguage}
-            onOpenPaywall={() => {}}
-          />
-        )}
+          {activeTab === "floorplan" && (
+            <FloorPlanScreen selectedLanguage={selectedLanguage} />
+          )}
 
-        {activeTab === "vault" && (
-          <SecretVaultScreen
-            hasAccess={true}
-            selectedLanguage={selectedLanguage}
-            onOpenPaywall={() => {}}
-          />
-        )}
+          {activeTab === "chef" && (
+            <RecipeChefScreen selectedLanguage={selectedLanguage} />
+          )}
+
+          {activeTab === "tv" && (
+            <TvFixerScreen selectedLanguage={selectedLanguage} />
+          )}
+
+          {activeTab === "vault" && (
+            <SecretVaultScreen
+              hasAccess={true}
+              selectedLanguage={selectedLanguage}
+              onOpenPaywall={() => {}}
+            />
+          )}
+        </TabErrorBoundary>
       </main>
 
       <BottomNav
@@ -281,6 +290,7 @@ export default function App() {
 
       <SmartLensModal
         isOpen={isSmartLensModalOpen}
+        selectedLanguage={selectedLanguage}
         onClose={() => {
           try {
             window.sessionStorage.removeItem("snap_active");
@@ -291,8 +301,7 @@ export default function App() {
             // ignore
           }
           setIsSmartLensModalOpen(false);
-        }}         selectedLanguage={selectedLanguage}
-
+        }}
         titleLabel={t.topBar.smartLensLabel}
       />
 
