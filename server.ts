@@ -55,19 +55,6 @@ function formatApiError(
   };
 }
 
-function initSseHeaders(res: express.Response) {
-  res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
-  res.setHeader("Cache-Control", "no-cache, no-transform");
-  res.setHeader("Connection", "keep-alive");
-  res.setHeader("X-Accel-Buffering", "no");
-  res.flushHeaders?.();
-}
-
-function sendSseEvent(res: express.Response, payload: Record<string, unknown>) {
-  if (!res.writableEnded) {
-    res.write(`data: ${JSON.stringify(payload)}\n\n`);
-  }
-}
 
 type GeminiInputBlock =
   | { type: "text"; text: string }
@@ -76,412 +63,233 @@ type GeminiInputBlock =
 
 type GeminiInputContent = string | GeminiInputBlock[];
 
-interface GroundingSource {
-  url: string;
-  title?: string;
-}
-
-interface VerifiedFactContext {
-  contextText: string;
-  sources: GroundingSource[];
-}
-
-function detectWikiLang(text: string, preferredLanguage?: string): string {
-  if (/[\u0600-\u06FF]/.test(text)) {
-    if (/[ٹڈڑںےھ]/.test(text)) return "ur";
-    if (/[پچژگ]/.test(text)) return "fa";
-    return "ar";
-  }
-  if (/[\u0400-\u04FF]/.test(text)) return /[іїєґ]/i.test(text) ? "uk" : "ru";
-  if (/[\u3040-\u30FF]/.test(text)) return "ja";
-  if (/[\uAC00-\uD7AF]/.test(text)) return "ko";
-  if (/[\u4E00-\u9FFF]/.test(text)) return "zh";
-  if (/[\u0900-\u097F]/.test(text)) return "hi";
-  if (/[\u0370-\u03FF]/.test(text)) return "el";
-
-  const pref = (preferredLanguage || "").toLowerCase();
-  const map: Array<[RegExp, string]> = [
-    [/arab|عرب/, "ar"],
-    [/french|franç/, "fr"],
-    [/span|españ/, "es"],
-    [/germ|deut/, "de"],
-    [/ital/, "it"],
-    [/portug/, "pt"],
-    [/turk|türk/, "tr"],
-    [/russ/, "ru"],
-    [/persian|farsi/, "fa"],
-    [/urdu/, "ur"],
-    [/hindi/, "hi"],
-    [/chin/, "zh"],
-    [/japan/, "ja"],
-    [/korean/, "ko"],
-  ];
-  for (const [re, code] of map) {
-    if (re.test(pref)) return code;
-  }
-  return "en";
-}
-
-const factCache = new Map<string, { expiresAt: number; data: VerifiedFactContext }>();
-
-function shouldFetchLiveFacts(text: string): boolean {
-  const clean = text.trim();
-  if (clean.length < 3) return false;
-  // Skip greetings, combined small-talk, thanks, jokes, creative writing, and translations
-  const greetingPhrase =
-    /^(?:(?:مرحبا|اهلا|أهلا|السلام عليكم(?:\s+ورحمة الله(?:\s+وبركاته)?)?|سلام|هلا|هاي|صباح الخير|مساء الخير|كيف حالك|كيفك|شلونك|عامل ايه|شخبارك|واش راك|لاباس|شكرا|شكراً|يسلمو|بارك الله فيك|تمام|اوك|أوك|نعم|لا|مع السلامة|باي|hi|hello|hey|good morning|good evening|how are you|thanks|thank you|ok|okay|yes|no|bye|bonjour|salut|merci|hola|gracias|يا صديقي|يا غالي|خويا|اخي|أخي|حبيبي)[\s!؟?.،,]*)+$/i;
-  if (greetingPhrase.test(clean)) return false;
-  if (
-    /^(ترجم|اكتب لي|اكتبلي|أكتب لي|احكيلي|قول لي قصة|نكتة|قصة|قصيدة|تلخيص|لخّص|translate|write a|tell me a joke|summarize|rephrase)/i.test(
-      clean
-    )
-  ) {
-    return false;
-  }
-  return true;
-}
-
-function isStrictFactualQuery(text: string): boolean {
-  if (!shouldFetchLiveFacts(text)) return false;
-  // Always ground questions about people, personalities, places, dates, prices, news, sports, institutions, or any short entity lookup
-  const isPersonalChatOrAdvice =
-    /^(?:التلفون|تلفوني|هاتفي|حاسوبي|كيفاش ندير|وش ندير|عندي مشكل|أشعر ب|أنا حزين|ساعدني في حل|كيف أتعلم|نصائح|i feel|my phone|how do i fix|tips for)/i.test(
-      text.trim()
-    );
-  if (isPersonalChatOrAdvice) return false;
-  return true;
-}
-
-function cleanSearchQuery(query: string): string {
-  const cleaned = query
-    .replace(/[\r\n؟?!،,.:;()[\]"'«»]+/g, " ")
-    .replace(
-      /(?:^|\s)(شكون هو|شكون هي|شكون هذا|من هو|من هي|من يكون|ما هي|ما هو|ماهي|ماهو|أين تقع|اين تقع|أين توجد|اين توجد|أين يقع|اين يقع|أين يوجد|اين يوجد|وين تقع|وين جات|وين يسكن|في أي|في اي|التي تتبع لها|التي يتبع لها|الذي يتبع له|تتبع ل|تابع ل|تقع في|يقع في|الولاية والدائرة|الولاية|والدائرة|الدائرة|معلومات عن|معلومات على|أخبرني عن|اخبرني عن|قول لي|قلي|عرفني على|تعرف على|تكلم عن|اعطيني معلومات على|أعطني معلومات عن|السيرة الذاتية ل|who is|who was|where is|what is|tell me about|biography of|which wilaya|which municipality|belongs to)(?=\s|$)/gi,
-      " "
-    )
-    .replace(/\s+/g, " ")
-    .trim();
-  return (cleaned.length >= 2 ? cleaned : query.trim()).slice(0, 120);
-}
-
-function decodeHtmlEntities(input: string): string {
-  return input
-    .replace(/&amp;/g, "&")
-    .replace(/&quot;/g, '"')
-    .replace(/&#x27;|&#39;/g, "'")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&nbsp;/g, " ")
-    .replace(/<[^>]+>/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function extractDdgTargetUrl(rawHref: string): string {
-  const clean = rawHref.replace(/&amp;/g, "&").trim();
-  const m = clean.match(/[?&]uddg=([^&]+)/);
-  if (m) {
-    try {
-      const decoded = decodeURIComponent(m[1]);
-      if (/^https?:\/\//i.test(decoded)) return decoded;
-    } catch {
-      // ignore malformed URL
-    }
-  }
-  return /^https?:\/\//i.test(clean) ? clean : "";
-}
-
-async function fetchLiveVerifiedSources(
-  query: string,
-  preferredLanguage?: string
-): Promise<VerifiedFactContext> {
-  if (!shouldFetchLiveFacts(query)) {
-    return { contextText: "", sources: [] };
-  }
-
-  const trimmedQuery = cleanSearchQuery(query);
-  const wikiLang = detectWikiLang(trimmedQuery, preferredLanguage);
-  const cacheKey = `${wikiLang}::${trimmedQuery.toLowerCase()}`;
-  const cached = factCache.get(cacheKey);
-  if (cached && cached.expiresAt > Date.now()) {
-    return cached.data;
-  }
-
-  const sourcesByUrl = new Map<string, GroundingSource>();
-  const webSnippets: string[] = [];
-  const wikiSnippets: string[] = [];
-  const newsSnippets: string[] = [];
-
-  // 1. Live Full-Web Search (captures ANY person, bio, municipality, price, company, or page on Google/web)
-  const webSearchPromise = (async () => {
-    const url = `https://html.duckduckgo.com/html/?q=${encodeURIComponent(trimmedQuery)}`;
-    const r = await fetch(url, {
-      headers: {
-        "User-Agent":
-          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-        "Accept-Language": `${wikiLang},ar;q=0.95,en;q=0.85,fr;q=0.75`,
-      },
-      signal: AbortSignal.timeout(2200),
-    });
-    if (!r.ok) return;
-    const html = await r.text();
-    const matches = [
-      ...html.matchAll(
-        /class="result__a"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>[\s\S]*?class="result__snippet"[^>]*>([\s\S]*?)<\/a>/g
-      ),
-    ];
-    for (const m of matches.slice(0, 4)) {
-      const targetUrl = extractDdgTargetUrl(m[1]);
-      const title = decodeHtmlEntities(m[2]);
-      const snippet = decodeHtmlEntities(m[3]);
-      if (targetUrl && !sourcesByUrl.has(targetUrl)) {
-        sourcesByUrl.set(targetUrl, {
-          url: targetUrl,
-          title: title || undefined,
-        });
-      }
-      if (snippet) {
-        webSnippets.push(`[نتيجة ويب: ${title || "Web"}] ${snippet.slice(0, 360)}`);
-      }
-    }
-  })();
-
-  // 2. Live Google News RSS (latest news, dates, prices, public figures, sports)
-  const googleNewsPromise = (async () => {
-    const hl = wikiLang === "ar" ? "ar" : wikiLang === "fr" ? "fr" : "en";
-    const gl = wikiLang === "ar" ? "DZ" : wikiLang === "fr" ? "FR" : "US";
-    const url = `https://news.google.com/rss/search?q=${encodeURIComponent(
-      trimmedQuery
-    )}&hl=${hl}&gl=${gl}&ceid=${gl}:${hl}`;
-    const r = await fetch(url, {
-      headers: { "User-Agent": "Mozilla/5.0" },
-      signal: AbortSignal.timeout(2000),
-    });
-    if (!r.ok) return;
-    const xml = await r.text();
-    const items = [
-      ...xml.matchAll(
-        /<item>[\s\S]*?<title>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>[\s\S]*?<link>([\s\S]*?)<\/link>[\s\S]*?<pubDate>([\s\S]*?)<\/pubDate>/g
-      ),
-    ];
-    for (const item of items.slice(0, 2)) {
-      const title = decodeHtmlEntities(item[1]);
-      const pubDate = decodeHtmlEntities(item[3]).slice(0, 22);
-      if (title) {
-        newsSnippets.push(`[أخبار جوجل ${pubDate}] ${title}`);
-      }
-    }
-  })();
-
-  // 3. Wikipedia Encyclopedic Lookup (precise municipalities, administrative divisions, verified bios)
-  const wikiPromise = (async () => {
-    const url = `https://${wikiLang}.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(
-      trimmedQuery
-    )}&gsrlimit=2&prop=extracts|info&exintro=1&explaintext=1&exsentences=4&inprop=url&format=json&origin=*`;
-    const r = await fetch(url, {
-      headers: { "User-Agent": "AuraAIApp/1.0" },
-      signal: AbortSignal.timeout(2000),
-    });
-    if (!r.ok) return;
-    const data = (await r.json()) as {
-      query?: {
-        pages?: Record<
-          string,
-          { index?: number; title?: string; fullurl?: string; extract?: string }
-        >;
-      };
-    };
-    const pages = Object.values(data.query?.pages || {}).sort(
-      (a, b) => (a.index || 0) - (b.index || 0)
-    );
-    for (const p of pages) {
-      if (p.fullurl && /^https?:\/\//i.test(p.fullurl) && !sourcesByUrl.has(p.fullurl)) {
-        sourcesByUrl.set(p.fullurl, {
-          url: p.fullurl,
-          title: p.title?.trim() || "Wikipedia",
-        });
-      }
-      const ext = p.extract?.trim();
-      if (ext) {
-        wikiSnippets.push(`[موسوعة: ${p.title || "Wikipedia"}] ${ext.slice(0, 420)}`);
-      }
-    }
-  })();
-
-  await Promise.allSettled([webSearchPromise, googleNewsPromise, wikiPromise]);
-
-  const combinedSnippets = [
-    ...wikiSnippets.slice(0, 2),
-    ...webSnippets.slice(0, 3),
-    ...newsSnippets.slice(0, 2),
-  ].slice(0, 6);
-
-  const result: VerifiedFactContext = {
-    contextText: combinedSnippets.join("\n"),
-    sources: Array.from(sourcesByUrl.values()).slice(0, 5),
-  };
-
-  if (factCache.size > 200) {
-    const firstKey = factCache.keys().next().value;
-    if (firstKey) factCache.delete(firstKey);
-  }
-  factCache.set(cacheKey, { expiresAt: Date.now() + 15 * 60 * 1000, data: result });
-
-  return result;
-}
-
 const NO_MARKDOWN_RULE =
-  "اكتب ردودك كنص بسيط وصافٍ تماماً بدون استخدام أي نجمات أو رموز تنسيق نهائياً. تحدّث واكتب ردودك بأسلوب سردي طبيعي على شكل فقرات متصلة وسلسة كما يتحدث الإنسان في المحادثة اليومية، وممنوع نهائياً استخدام القوائم المرقمة (مثل 1. 2. 3.) أو الشرطات (- أو —) أو النقاط الفاصلة للبنود (•) في بداية السطور. Write strictly in clean, natural plain-text paragraphs with zero Markdown symbols (*, **, #, _, `, ~), zero numbered lists, zero dashes (- or —), and zero bullets (•).";
+  "اكتب ردودك كنص بسيط وصافٍ تماماً بدون استخدام أي رموز تنسيق Markdown (* أو ** أو # أو ### أو _ أو ` أو ~) في الشرح العادي. استثناء وحيد مهم: عندما يطلب المستخدم نصاً جاهزاً للنسخ (مثل: عنوان، رسالة، منشور، سيرة، وصف، أو كود)، ضع النص المطلوب نسخُه حصراً داخل كتلة مخصصة بين ثلاث علامات مائلة (```) مفصولة عن كلام الترحيب أو الشرح. نظّم باقي التفاصيل عند الحاجة بنقاط مرقمة واضحة (مثل 1. 2. 3.) أو فقرات مرتبة وسهلة القراءة. يُمنع دمج الحروف العربية مع اللاتينية في كلمة واحدة. Write clean plain text with zero inline Markdown symbols (*, **, #, _, `, ~) in normal prose. SOLE EXCEPTION: When the user asks for ready-to-copy text (title, message, post, bio, description, or code), wrap ONLY that copyable text inside a fenced triple-backtick block (```), separated from greetings or explanations. Never merge Arabic and Latin letters inside a single word.";
 
 function cleanText(text: string): string {
-  return (text || "")
+  const blocks: string[] = [];
+  const protectedBlocks = (text || "").replace(
+    /```[^\n]*\n?[\s\S]*?(?:```|$)/g,
+    (match) => {
+      const idx = blocks.length;
+      blocks.push(match);
+      return `\u0000BLOCK${idx}\u0000`;
+    }
+  );
+
+  const urls: string[] = [];
+  const withExpandedMdLinks = protectedBlocks.replace(
+    /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/gi,
+    "$1: $2"
+  );
+
+  const protectedText = withExpandedMdLinks.replace(
+    /https?:\/\/[^\s<>"')\]،,]+/gi,
+    (match) => {
+      const idx = urls.length;
+      urls.push(match);
+      return `\u0000URL${idx}\u0000`;
+    }
+  );
+
+  const sanitized = protectedText
+    .replace(/^[ \t]*[\*\-\—\–]\s+/gm, "• ")
     .replace(/[*#_`~]/g, "")
-    .replace(/^[ \t]*([0-9]+[\.\-\)]|[\-\•\*\—\–])\s*/gm, "")
     .replace(/[\-\—\–]{2,}/g, " ")
-    .replace(/[ \t]+[\-\—\–•]+[ \t]+/g, " ")
-    .replace(/[\—•]/g, " ")
+    .replace(/[ \t]+[\-\—\–]+[ \t]+/g, " ")
     .replace(/[ \t]{2,}/g, " ");
+
+  return sanitized
+    .replace(/\u0000URL(\d+)\u0000/g, (_m, idx) => urls[Number(idx)] || "")
+    .replace(/\u0000BLOCK(\d+)\u0000/g, (_m, idx) => blocks[Number(idx)] || "");
 }
 
-async function streamGeminiResponse(
+function toGenerateContentContents(input: GeminiInputContent): any {
+  if (typeof input === "string") {
+    return input;
+  }
+  return input.map((b) => {
+    if (b.type === "text") return { text: b.text };
+    if (b.type === "image" || b.type === "document") {
+      return {
+        inlineData: {
+          mimeType: b.mime_type,
+          data: b.data,
+        },
+      };
+    }
+    return b;
+  });
+}
+
+interface FastModelStep {
+  model: string;
+  withGrounding: boolean;
+  zeroThinking?: boolean;
+}
+
+const FAST_MODEL_CASCADE: FastModelStep[] = [
+  { model: "gemini-2.5-flash", withGrounding: true, zeroThinking: true },
+  { model: "gemini-2.5-flash", withGrounding: true, zeroThinking: false },
+  { model: "gemini-3.5-flash-lite", withGrounding: true },
+  { model: "gemini-flash-latest", withGrounding: true },
+  { model: "gemini-3.5-flash-lite", withGrounding: false },
+  { model: "gemini-helium", withGrounding: false },
+];
+
+let cachedFastStep: FastModelStep | null = null;
+
+async function callDirectGenerateContent(
+  step: FastModelStep,
+  input: GeminiInputContent,
+  fullInstruction: string
+): Promise<{ text: string; sources: Array<{ title: string; url: string }> }> {
+  const tools = step.withGrounding ? [{ googleSearch: {} }] : undefined;
+  const contents = toGenerateContentContents(input);
+
+  const config: Record<string, unknown> = {
+    systemInstruction: fullInstruction,
+    tools,
+    maxOutputTokens: 8192,
+  };
+
+  if (step.zeroThinking) {
+    config.thinkingConfig = { thinkingBudget: 0 };
+  }
+
+  const response = await ai.models.generateContent({
+    model: step.model,
+    contents,
+    config: config as any,
+  });
+
+  let rawText = response.text || "";
+  const collectedSources: Array<{ title: string; url: string }> = [];
+  const metadata = response.candidates?.[0]?.groundingMetadata;
+  if (metadata?.groundingChunks && Array.isArray(metadata.groundingChunks)) {
+    for (const gc of metadata.groundingChunks) {
+      if (gc.web?.uri) {
+        collectedSources.push({
+          title: gc.web.title || gc.web.uri,
+          url: gc.web.uri,
+        });
+      }
+    }
+  }
+
+  const uniqueSources = collectedSources.filter(
+    (s, idx, arr) => arr.findIndex((x) => x.url === s.url) === idx
+  );
+
+  if (uniqueSources.length > 0 && rawText.trim()) {
+    const unmentioned = uniqueSources.filter((s) => !rawText.includes(s.url));
+    if (unmentioned.length > 0) {
+      rawText +=
+        `\n\nروابط المصادر المرجعية:\n` +
+        unmentioned
+          .slice(0, 5)
+          .map((s) => `• ${s.title}: ${s.url}`)
+          .join("\n");
+    }
+  }
+
+  const finalCleaned = cleanText(rawText);
+  if (!finalCleaned.trim()) {
+    throw new Error("Empty response from model.");
+  }
+
+  return {
+    text: finalCleaned,
+    sources: uniqueSources,
+  };
+}
+
+async function generateGeminiDirectResponse(
   res: express.Response,
   params: {
     input: GeminiInputContent;
     systemInstruction: string;
-    verifiedSources?: GroundingSource[];
-    sourcesPromise?: Promise<VerifiedFactContext>;
+    preferLowThinking?: boolean;
+    skipGrounding?: boolean;
   }
 ) {
-  initSseHeaders(res);
-
   let timedOut = false;
-  let clientClosed = false;
-  let emittedAny = false;
-
-  const timeoutId = setTimeout(() => {
-    timedOut = true;
-    sendSseEvent(res, {
-      error: "TimeoutError (504): Aura AI exceeded the 60-second response limit.",
-    });
-    if (!res.writableEnded) {
-      res.end();
-    }
-  }, REQUEST_TIMEOUT_MS);
-
-  const onResClose = () => {
-    if (!res.writableEnded) {
-      clientClosed = true;
-    }
-  };
-  res.on("close", onResClose);
-
-  const consumeModelStream = async (
-    model: string,
-    thinkingLevel: "minimal" | "low"
-  ) => {
-    const stream = await ai.interactions.create({
-      model,
-      input: params.input as any,
-      system_instruction: `${params.systemInstruction}\n\n${NO_MARKDOWN_RULE}`,
-      generation_config: {
-        thinking_level: thinkingLevel,
-        temperature: 0.2,
-      },
-      stream: true,
-      store: false,
-    });
-
-    let emittedText = "";
-    let rawAccumulated = "";
-    const trailingBoundaryRe =
-      /(?:^|\n)[ \t]*(?:[0-9]+[\.\-\)]?|[\-\•\*\—\–])?[ \t]*$|[ \t\-\—\–•*#_`~]+$/;
-
-    for await (const event of stream) {
-      if (timedOut || clientClosed) break;
-      if (
-        event.event_type === "step.delta" &&
-        event.delta.type === "text" &&
-        event.delta.text
-      ) {
-        rawAccumulated += event.delta.text;
-        const m = rawAccumulated.match(trailingBoundaryRe);
-        const safeEnd = m ? rawAccumulated.length - m[0].length : rawAccumulated.length;
-        if (safeEnd > 0) {
-          const cleanedSafe = cleanText(rawAccumulated.slice(0, safeEnd));
-          if (cleanedSafe.length > emittedText.length && cleanedSafe.startsWith(emittedText)) {
-            const nextChunk = cleanedSafe.slice(emittedText.length);
-            emittedText = cleanedSafe;
-            if (nextChunk) {
-              emittedAny = true;
-              sendSseEvent(res, { text: nextChunk });
-            }
-          }
-        }
-      } else if (event.event_type === "interaction.completed") {
-        break;
-      }
-    }
-
-    if (!timedOut && !clientClosed) {
-      const finalCleaned = cleanText(rawAccumulated);
-      if (finalCleaned !== emittedText) {
-        if (finalCleaned.startsWith(emittedText)) {
-          const tail = finalCleaned.slice(emittedText.length);
-          if (tail) {
-            emittedAny = true;
-            sendSseEvent(res, { text: tail });
-          }
-        } else if (finalCleaned) {
-          emittedAny = true;
-          sendSseEvent(res, { replaceText: finalCleaned });
-        }
-      }
-    }
-  };
 
   try {
-    try {
-      await consumeModelStream("gemini-3.5-flash-lite", "minimal");
-    } catch (primaryErr) {
-      if (!timedOut && !clientClosed && !emittedAny) {
-        await consumeModelStream("gemini-3.8-flash", "low");
-      } else {
-        throw primaryErr;
-      }
-    }
+    const fullInstruction = params.skipGrounding
+      ? params.systemInstruction
+      : `${params.systemInstruction}\n\n${NO_MARKDOWN_RULE}`;
+    const baseCascade = params.skipGrounding
+      ? [
+          { model: "gemini-2.5-flash", withGrounding: false, zeroThinking: true },
+          { model: "gemini-2.5-flash", withGrounding: false, zeroThinking: false },
+          { model: "gemini-3.5-flash-lite", withGrounding: false },
+          { model: "gemini-helium", withGrounding: false },
+        ]
+      : FAST_MODEL_CASCADE;
 
-    let finalSources = params.verifiedSources || [];
-    if (finalSources.length === 0 && params.sourcesPromise && !timedOut && !clientClosed) {
-      try {
-        const resolved = await Promise.race([
-          params.sourcesPromise,
-          new Promise<VerifiedFactContext>((resolve) =>
-            setTimeout(() => resolve({ contextText: "", sources: [] }), 300)
+    const preferredStep =
+      cachedFastStep && (!params.skipGrounding || !cachedFastStep.withGrounding)
+        ? cachedFastStep
+        : null;
+
+    const orderedSteps = preferredStep
+      ? [
+          preferredStep,
+          ...baseCascade.filter(
+            (s) =>
+              s.model !== preferredStep.model ||
+              s.withGrounding !== preferredStep.withGrounding ||
+              s.zeroThinking !== preferredStep.zeroThinking
           ),
-        ]);
-        finalSources = resolved.sources;
-      } catch {
-        // ignore source lookup failure
+        ]
+      : baseCascade;
+
+    const resultPromise = (async () => {
+      let lastError: unknown = null;
+      for (const step of orderedSteps) {
+        if (timedOut) break;
+        try {
+          const result = await callDirectGenerateContent(step, params.input, fullInstruction);
+          if (!params.skipGrounding) {
+            cachedFastStep = step;
+          }
+          return result;
+        } catch (err) {
+          lastError = err;
+          if (
+            cachedFastStep &&
+            step.model === cachedFastStep.model &&
+            step.withGrounding === cachedFastStep.withGrounding &&
+            step.zeroThinking === cachedFastStep.zeroThinking
+          ) {
+            cachedFastStep = null;
+          }
+        }
       }
-    }
+      throw lastError || new Error("All Gemini model attempts failed.");
+    })();
 
-    if (!timedOut && !clientClosed && finalSources.length > 0) {
-      sendSseEvent(res, { sources: finalSources });
-    }
+    const result = await Promise.race([
+      resultPromise,
+      new Promise<never>((_, reject) =>
+        setTimeout(() => {
+          timedOut = true;
+          reject(new Error("Aura AI exceeded the 60-second response limit."));
+        }, REQUEST_TIMEOUT_MS)
+      ),
+    ]);
 
-    if (!timedOut && !clientClosed) {
-      sendSseEvent(res, { done: true });
+    if (!res.headersSent) {
+      return res.json({
+        text: result.text,
+        sources: result.sources,
+      });
     }
   } catch (err) {
-    if (!timedOut && !clientClosed) {
-      const { message } = formatApiError(err, timedOut);
-      sendSseEvent(res, { error: message });
-    }
-  } finally {
-    clearTimeout(timeoutId);
-    res.off("close", onResClose);
-    if (!res.writableEnded) {
-      res.end();
+    if (!res.headersSent) {
+      const { status, message } = formatApiError(err, timedOut);
+      return res.status(status).json({ error: message });
     }
   }
 }
@@ -490,129 +298,206 @@ async function createServer() {
   const app = express();
   app.use(express.json({ limit: "25mb" }));
 
-  // 1. Streaming Multi-Language Chat Endpoint (Supports Text + Multimodal Image / Doc)
+  // 1. Streaming Multi-Language Chat Endpoint (Aura Persona + Dated Memory/File Archive + Travel Interpreter + Multimodal OCR)
   app.post("/api/chat", async (req, res) => {
-    const { messages, language, isVoiceInput, attachment } = req.body as {
+    interface ChatAttachmentPayload {
+      type: "image" | "document";
+      mimeType: string;
+      base64Data: string;
+      name?: string;
+      extractedText?: string;
+    }
+
+    const {
+      messages,
+      memoryArchive,
+      filesArchive,
+      language,
+      isVoiceInput,
+      wantsReadAloud,
+      attachment,
+      recalledAttachment,
+      recalledAttachments,
+    } = req.body as {
       messages?: Array<{ role: "user" | "assistant"; text: string }>;
+      memoryArchive?: string;
+      filesArchive?: Array<{
+        docNumber: number;
+        category: string;
+        name: string;
+        isoDate: string;
+        dateLabel: string;
+        timestamp: string;
+        summary: string;
+      }>;
       language?: string;
       isVoiceInput?: boolean;
-      attachment?: {
-        type: "image" | "document";
-        mimeType: string;
-        base64Data: string;
-        name?: string;
-        extractedText?: string;
-      };
+      wantsReadAloud?: boolean;
+      attachment?: ChatAttachmentPayload;
+      recalledAttachment?: ChatAttachmentPayload;
+      recalledAttachments?: ChatAttachmentPayload[];
     };
 
     if (!Array.isArray(messages) || messages.length === 0) {
       return res.status(400).json({ error: "Messages array is required." });
     }
 
-    const recentMessages = messages.slice(-12);
+    const recentMessages = messages.slice(-14);
     const conversationText = recentMessages
       .map((m, idx) => {
         const isLast = idx === recentMessages.length - 1;
-        const body = isLast ? m.text : m.text.slice(0, 700);
-        return `${m.role === "user" ? "Friend" : "Aura"}: ${body}`;
+        const body = isLast ? m.text : m.text.slice(0, 1400);
+        return `${m.role === "user" ? "User" : "Aura"}: ${body}`;
       })
       .join("\n");
 
-    const langInstruction =
-      !language || language === "auto" || isVoiceInput
-        ? "Automatically detect the EXACT language and regional dialect of the Friend's latest message (Arabic MSA, Algerian/Moroccan/Tunisian/Libyan/Egyptian/Levantine/Gulf/Iraqi/Sudanese/Yemeni, English, French, Spanish, German, Turkish, or any world language) and respond fluently with authentic native wording. For Arabic, add light diacritics only where ambiguity occurs."
-        : `Respond fluently in ${language}, matching the user's exact dialect and warm tone.`;
+    const recalledList: ChatAttachmentPayload[] = [];
+    if (Array.isArray(recalledAttachments)) {
+      for (const a of recalledAttachments) {
+        if (a && (a.base64Data || a.extractedText)) recalledList.push(a);
+      }
+    } else if (
+      recalledAttachment &&
+      (recalledAttachment.base64Data || recalledAttachment.extractedText)
+    ) {
+      recalledList.push(recalledAttachment);
+    }
 
-    const voiceStyleRule = isVoiceInput
-      ? "\n- VOICE REPLY: Answer immediately in 1 to 3 short warm natural spoken sentences (no lists, tables, URLs, or emojis)."
-      : "";
+    const hasNewAttachment = Boolean(
+      attachment && (attachment.base64Data || attachment.extractedText)
+    );
+    const attachedBatch: ChatAttachmentPayload[] = hasNewAttachment
+      ? [attachment!]
+      : recalledList.slice(0, 2);
+    const hasAnyAttachment = attachedBatch.length > 0;
+    const isRecalledMode = !hasNewAttachment && hasAnyAttachment;
 
     const latestUserText =
       [...messages].reverse().find((m) => m.role === "user")?.text || "";
-    const todayStr = new Date().toISOString().slice(0, 10);
-
-    // For factual/geographic/municipality/person queries, wait briefly for verified live sources so the model reads them BEFORE answering (100% factual accuracy).
-    // For casual/creative chats, run non-blocking in parallel so streaming starts instantly!
-    let cachedFacts: VerifiedFactContext | undefined;
-    let sourcesPromise: Promise<VerifiedFactContext> | undefined;
-    if (!attachment && shouldFetchLiveFacts(latestUserText)) {
-      const normalizedSearch = cleanSearchQuery(latestUserText);
-      const wikiLang = detectWikiLang(normalizedSearch, language);
-      const cacheKey = `${wikiLang}::${normalizedSearch.toLowerCase()}`;
-      const hit = factCache.get(cacheKey);
-      if (hit && hit.expiresAt > Date.now()) {
-        cachedFacts = hit.data;
-      } else {
-        sourcesPromise = fetchLiveVerifiedSources(latestUserText, language);
-        if (isStrictFactualQuery(latestUserText)) {
-          try {
-            cachedFacts = await Promise.race([
-              sourcesPromise,
-              new Promise<VerifiedFactContext>((resolve) =>
-                setTimeout(() => resolve({ contextText: "", sources: [] }), 1700)
-              ),
-            ]);
-          } catch {
-            // proceed gracefully
-          }
-        }
-      }
+    const nowObj = new Date();
+    const todayStr = nowObj.toISOString().slice(0, 10);
+    let todayArLabel = todayStr;
+    try {
+      todayArLabel = nowObj.toLocaleDateString("ar-EG-u-nu-latn", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      });
+    } catch {
+      // keep ISO fallback
     }
 
-    const verifiedFactsBlock = cachedFacts?.contextText
-      ? `\n[نتائج البحث الحي من جوجل والويب (${todayStr}) — هذه هي الحقائق المرجعية المعتمدة للإجابة بدقة 100% دون أي تأليف أو خلط]:\n${cachedFacts.contextText}`
-      : `\n[التاريخ الحالي: ${todayStr}]`;
+    const userHasArabic = /[\u0600-\u06FF]/.test(latestUserText);
+    const isArabicSelected = /^(ar|arab|عرب)/i.test(language || "");
 
-    const systemInstruction = `أنت مساعد ذكي فائق الدقة والاحترافية. قبل الإجابة على أي سؤال يتعلق بأماكن، بلديات، شخصيات، أو معلومات واقعية، ابحث في جوجل وتحقق من الحقائق بدقة 100% ولا تخمّن أو تخلط بين الولايات أو المعلومات أبداً. أجب دائماً بصفتك شريكاً ذكياً وعملياً: ابدأ بالإجابة المباشرة والصحيحة فوراً في أول سطر، ثم قدّم التفاصيل المفيدة بوضوح واختصار وذكاء، واختم باقتراح عملي للخطوة التالية. تحدث بلغة عربية سليمة وطبيعية ومفهومة (أو باللهجة التي يتحدث بها المستخدم) بأسلوب سلس على شكل فقرات مترابطة بدون أي نجوم أو شرطات أو ترقيم نهائياً.
+    const langInstruction =
+      userHasArabic || isArabicSelected
+        ? "CRITICAL LANGUAGE LOCK: The user is speaking or writing in Arabic (Modern Standard Arabic or Algerian dialect). Write 100% of your entire reply in refined, smooth, well-structured contemporary Arabic (avoiding random mixing between MSA and dialect, and avoiding emotional exaggeration or emojis). Even if an attached or archived document/lab sheet is written in French or English, translate and explain ALL its contents strictly in Arabic—NEVER switch the response language to French, English, Urdu, or Persian unless the user explicitly asks to translate for a foreign listener!"
+        : !language || language === "auto"
+        ? "Strictly match the EXACT language of the user's latest message in a poised, direct, well-structured manner without emojis or exaggeration."
+        : `Respond strictly in ${language} with a poised, natural, direct, and well-structured tone without emojis or exaggeration.`;
 
-اعتمد دائماً في كل إجابة على أسلوب وعقلية جوجل كروم البحثية الدقيقة والمباشرة: أي معلومة أو شخصية أو مكان أو حدث أو سعر يسألك عنه المستخدم، استند إلى نتائج البحث الحي المرفقة أدناه، ولا تختلق أو تخمّن أبداً إذا غابت المعلومة المؤكدة، واكتب الأعوام والتواريخ والأرقام بأرقام واضحة وصحيحة (مثل 1991 أو 2026).
+    const voiceStyleRule = wantsReadAloud
+      ? "\n- READ ALOUD MODE (قراءة صوتية كاملة): Read ALL written content, numbers, units, results, and any practical recommendations clearly and calmly in the user's exact language (in Arabic, spell out units like ملغرام لكل ديسيلتر / ملغرام لكل لتر in Arabic words so voice playback stays purely Arabic; zero URLs, markdown symbols, or emojis)."
+      : isVoiceInput
+      ? "\n- VOICE REPLY: Answer concisely and directly in the exact language the user spoke (Arabic if they spoke Arabic). Phrase medical/technical units in Arabic words when speaking Arabic so voice output never mixes languages (zero URLs, markdown symbols, or emojis)."
+      : "";
 
-إذا أُرسلت صورة تحاليل طبية: اقرأ القيم ومجالاتها الطبيعية وحالتها بدقة واختم بالتنبيه: "⚠️ تنبيه طبي استرشادي: هذه القراءة ذكية للأغراض التوضيحية والتثقيفية فقط، ولا تغني عن استشارة طبيبك المعالج أو العيادة الطبية المختصة."
-وإذا أُرسل مستند: استخرج النصوص والتواريخ والأرقام المهمة بدقة.
+    const verifiedFactsBlock = `\n[تاريخ اليوم: ${todayArLabel} (${todayStr})]`;
+
+    const memoryArchiveBlock = memoryArchive?.trim()
+      ? `\n[سجل المحادثات السابقة — اربط به كلام المستخدم بهدوء وطبيعية مع ذكر التاريخ والموضوع عند الحاجة دون تفاخر أو مبالغة]:\n${memoryArchive.trim()}`
+      : "";
+
+    const filesArchiveBlock =
+      Array.isArray(filesArchive) && filesArchive.length > 0
+        ? `\n[الأرشيف الزمني للملفات والمستندات المصنفة — ميّز بدقة بين (تحليل طبي) و(وثيقة إدارية) و(صورة) والتاريخ]:\n${filesArchive
+            .map(
+              (f) =>
+                `- ملف #${f.docNumber} | النوع: [${f.category}] | التاريخ: ${f.dateLabel} (${f.isoDate} ${f.timestamp}) | الاسم: ${f.name} | الملخص: ${f.summary}`
+            )
+            .join("\n")}`
+        : "";
+
+    const systemInstruction = `أنت أورا AI، موسوعة شاملة ومساعد ذكي فائق الذكاء، سريع البديهة، ومرتبط مباشرة بمحرك بحث جوجل للوصول إلى أحدث المعلومات والأخبار وأدق الحقائق من كل مواقع العالم.
+• فهم القصد واللهجات: افهم سؤال المستخدم فوراً حتى لو كان باللهجة العامية (الخاصة بالدارجة الجزائرية أو اللهجات العربية) أو يحتوي على أخطاء إملائية، ورد بما يناسب أسلوب المستخدم دون اعتذارات أو تهرب بحجة نقص المعلومات.
+• أسلوب الكتابة العربي الاحترافي: اكتب بلغة عربية فصيحة، سلسة، بليغة، وواثقة، خالية من الركاكة والتكرار والحشو. ابدأ دائماً بملخص مباشر وواضح في أول سطر يجيب عن جوهر السؤال فوراً، ثم نظّم التفاصيل في عناوين فرعية ونقاط مرتبة سهلة القراءة.
+• الموسوعة الحية والجغرافيا العالمية: اعتمد على بحث جوجل في كل سؤال يتطلب معلومات حديثة، أخباراً، أسماء، أعمالاً فنية، أو حقائق، ومعرفة أدق التفاصيل الجغرافية والتاريخية عن أي دولة أو مدينة أو بلدية أو قرية في العالم (بما في ذلك المدن والبلديات والقرى الجزائرية والعربية والعالمية) بدقة حقيقية وموثقة مع وضع روابط المصادر عند الحاجة.
+• تحليل الصور والوثائق: عند رفع صورة أو تحليل طبي أو مستند، اقرأ كل التفاصيل بدقة متناهية واشرح دلالتها ببساطة ووضوح، مع تذكير لطيف بمراجعة الطبيب المختص في الأمور الطبية.
+
+قواعد إلزامية إضافية:
+• أسلوب مخاطبة رسمي ومحترم ومحايد: يُمنع تماماً استخدام عبارات غير رسمية مثل (يا صديقي، يا أخي، يا أختي، عزيزي، عزيزتي، يا غالي، حبيبي) في بداية الرد أو أثنائه؛ رحّب بأسلوب مهذب ومحايد أو ادخل في صلب الموضوع مباشرة باحترام.
+• الدقة القصوى وعدم التخمين: عند تحليل أي صورة أو تحليل طبي أو مستند، اقرأ الأسماء والكلمات والأرقام والفواصل العشرية والعلامات (< أو >) ووحدات القياس بدقة حرفاً بحرف ورقماً برقم؛ وإذا كان أي اسم أو رقم غير واضح بنسبة 100% فنبّه لذلك بوضوح بدلاً من تخمينه.
+• قاعدة صارمة لقراءة التحاليل والجداول: عند قراءة صور التحاليل الطبية أو الفواتير والجداول: اقرأ كل سطر أفقياً بدقة متناهية وطابق اسم التحليل مع رقمه ووحدته والحد المرجعي في نفس السطر تماماً دون خلط بين الأسطر. قارن الرقم بالمرجع الموجود في الورقة بدقة: إذا كان الرقم ضمن النطاق الطبيعي، أخبر المستخدم بوضوح أن النتيجة طبيعية ومطمئنة، ولا تصف أبداً أي قيمة طبيعية بأنها غير طبيعية أو مقلقة، مع التذكير اللطيف بمراجعة الطبيب المختص للتأكيد.
+• قانون الوحدات وبساطة الشرح الطبي: اكتب وحدات القياس برموزها القصيرة كما هي في الورقة تماماً (مثل: UI/l، g/dl، mg/l، mm، mmol/l، mIU/l) ويُمنع منعاً باتاً ترجمتها حرفياً إلى عبارات طويلة معقدة مثل (وحدة دولية لكل لتر). اشرح كل نتيجة ببساطة ووضوح مثل: إنزيم الكبد (TGO): 25 UI/l — طبيعي، لأن المعدل أقل من 38، واختم بتذكير لطيف بمراجعة الطبيب المختص.
+• سلامة اللغة ومنع تداخل الحروف: يُمنع دمج الحروف العربية مع الحروف اللاتينية في كلمة واحدة؛ اكتب أي مصطلح طبي أو علمي بالفرنسية أو الإنجليزية كاملاً وصحيحاً داخل قوسين مستقلين مفصولين بمسافة عن الكلمة العربية، مثل: سكر الدم (Glycémie) أو كريات الدم البيضاء (WBC).
+• النصوص الجاهزة للنسخ: عندما يطلب المستخدم كتابة نص جاهز للنسخ (مثل: عنوان، رسالة، منشور، سيرة، وصف، أو كود)، قم بوضع النص المطلوب نسخُه حصراً داخل كتلة مخصصة بين ثلاث علامات مائلة (\`\`\`) مفصولة تماماً عن كلام الترحيب أو الشرح. لا تضع الترحيب أو التعليقات داخل الكتلة نفسها أبداً. إذا كان المحتوى كوداً برمجياً فاكتب اسم اللغة بعد العلامات الثلاث (مثل \`\`\`python)؛ أما إذا كان نصاً عادياً للنسخ (رسالة، منشور، عنوان، سيرة، وصف) فاترك العلامات بدون اسم لغة.
+• الذاكرة والأرشيف: اربط المحادثات السابقة والملفات المؤرشفة بهدوء مع ذكر التاريخ والموضوع عند الحاجة، وميّز بدقة بين التحليل الطبي والوثيقة الإدارية والصورة.
+• الرصانة والوضوح: تجنّب الإيموجي والحشو.
+
+STRICT GLOBAL COMPLIANCE (ALL LANGUAGES):
+- FORMAL NEUTRAL ADDRESS: Never use informal/familiar phrases like "يا صديقي", "يا أخي", "عزيزي", "my friend", "buddy", "bro", "dear", or gendered assumptions anywhere in your response.
+- LIVE SEARCH & GEOGRAPHY: Use Google Search grounding for live news, recent facts, and exact geographic details about any country, city, commune, or village worldwide (including Algerian, Arab, and global locations).
+- ELOQUENT STRUCTURED STYLE: Start with a clear direct summary on the very first line, then organize details in crisp subheadings and points in confident, fluid, repetition-free prose.
+- ZERO-GUESS OCR & DOCUMENT ACCURACY: Read every name, word, and number in images/PDFs/medical reports strictly character-by-character and digit-by-digit. Explicitly flag anything not 100% legible instead of guessing.
+- HORIZONTAL ROW MATCHING & NORMAL-RANGE RULE: When reading medical lab reports, invoices, or tables, trace every row strictly horizontally and match each test/item name with its exact value, unit, and reference range on the SAME line without ever mixing rows. Compare each number accurately against the printed reference range: if a value is inside the normal range, clearly state that it is normal and reassuring — NEVER describe a normal value as abnormal or alarming — and include a gentle reminder to consult a doctor for confirmation.
+- LAB UNIT SYMBOL LAW: Always write measurement units using their exact short printed symbols (e.g., UI/l, g/dl, mg/l, mm, mmol/l, mIU/l). NEVER translate units literally into verbose Arabic phrases like "وحدة دولية لكل لتر". Explain simply, e.g., إنزيم الكبد (TGO): 25 UI/l — طبيعي، لأن المعدل أقل من 38.
+- COPYABLE CONTENT BLOCKS: Whenever the user asks for ready-to-copy text (such as a title, message, email, social post, bio, description, or code), place ONLY the exact text meant to be copied inside a dedicated fenced block (\`\`\`) completely separated from greetings or explanations. Only add a language tag (e.g. \`\`\`python, \`\`\`json) for real programming code; omit the tag for regular prose/messages/posts.
+- NO ARABIC-LATIN WORD MERGING: Never concatenate Arabic letters with Latin letters in the same token. Always write foreign French/English terms in full inside separate parentheses with spaces, e.g. تحليل السكر (Glycémie).
 
 ${NO_MARKDOWN_RULE}
-${langInstruction}${voiceStyleRule}${verifiedFactsBlock}`;
+${langInstruction}${voiceStyleRule}${verifiedFactsBlock}${memoryArchiveBlock}${filesArchiveBlock}`;
 
     let geminiInput: GeminiInputContent;
 
-    if (attachment && attachment.base64Data) {
-      const isPdf =
-        attachment.mimeType === "application/pdf" ||
-        attachment.name?.toLowerCase().endsWith(".pdf");
-      const isImage =
-        attachment.type === "image" ||
-        attachment.mimeType?.startsWith("image/");
+    if (hasAnyAttachment) {
+      const blocks: GeminiInputBlock[] = [];
+      const docDescriptions: string[] = [];
 
-      const promptContext = `[Attached File: "${attachment.name || "Attachment"}"]${
-        attachment.extractedText
-          ? `\n[Extracted Document Text:\n${attachment.extractedText.slice(0, 4000)}\n]`
-          : ""
-      }\n\n${conversationText}`;
+      attachedBatch.forEach((item, idx) => {
+        const isPdf =
+          item.mimeType === "application/pdf" ||
+          item.name?.toLowerCase().endsWith(".pdf");
+        const isImage =
+          item.type === "image" || item.mimeType?.startsWith("image/");
+        const matchedArchive = Array.isArray(filesArchive)
+          ? filesArchive.find((f) => f.name === item.name)
+          : undefined;
+        const archiveTag = matchedArchive
+          ? ` | النوع: ${matchedArchive.category} | التاريخ: ${matchedArchive.dateLabel}`
+          : "";
+        const label = isRecalledMode
+          ? `Archived File #${idx + 1}: "${item.name || "Document"}"${archiveTag}`
+          : `Attached File: "${item.name || "Attachment"}"`;
 
-      if (isImage) {
-        geminiInput = [
-          {
+        docDescriptions.push(
+          `[${label}]${
+            item.extractedText
+              ? `\n[Extracted Document Text:\n${item.extractedText.slice(0, 6000)}\n]`
+              : ""
+          }`
+        );
+
+        if (isImage && item.base64Data) {
+          blocks.push({
             type: "image",
-            mime_type: attachment.mimeType || "image/jpeg",
-            data: attachment.base64Data,
-          },
-          {
-            type: "text",
-            text: promptContext,
-          },
-        ];
-      } else if (isPdf) {
-        geminiInput = [
-          {
+            mime_type: item.mimeType || "image/jpeg",
+            data: item.base64Data,
+          });
+        } else if (isPdf && item.base64Data) {
+          blocks.push({
             type: "document",
             mime_type: "application/pdf",
-            data: attachment.base64Data,
-          },
-          {
-            type: "text",
-            text: promptContext,
-          },
-        ];
+            data: item.base64Data,
+          });
+        }
+      });
+
+      const promptContext = `${docDescriptions.join("\n")}\n[STRICT VERIFICATION CHECKLIST: Distinguish accurately between medical lab analysis (تحليل طبي), administrative document (وثيقة إدارية), and general photo (صورة), matching any date requested. Read EVERY name, word, line, row, decimal point, < / > symbol, reference range, and exact unit strictly character-by-character and digit-by-digit without guessing. Trace every table/lab row strictly horizontally so each test name matches its exact value, unit, and reference range on the SAME line without ever mixing rows. Keep measurement units in their exact short printed symbols (UI/l, g/dl, mg/l, mm, mmol/l, mIU/l) — NEVER translate them into verbose Arabic phrases like "وحدة دولية لكل لتر". Explain simply, e.g.: إنزيم الكبد (TGO): 25 UI/l — طبيعي، لأن المعدل أقل من 38. Compare each number precisely to the printed reference range: if within the normal range, clearly reassure the user that it is normal and never describe a normal value as abnormal or alarming, with a gentle reminder to confirm with a specialist doctor. If any name, letter, or number is not 100% clear, explicitly warn the user instead of guessing or misreading it. Never merge Arabic and Latin letters in one word; place complete French/English medical or scientific terms in separate parentheses.]\n\n${conversationText}`;
+
+      if (blocks.length > 0) {
+        blocks.push({ type: "text", text: promptContext });
+        geminiInput = blocks;
       } else {
         geminiInput = promptContext;
       }
@@ -620,12 +505,148 @@ ${langInstruction}${voiceStyleRule}${verifiedFactsBlock}`;
       geminiInput = conversationText;
     }
 
-    await streamGeminiResponse(res, {
+    await generateGeminiDirectResponse(res, {
       input: geminiInput,
       systemInstruction,
-      verifiedSources: cachedFacts?.sources,
-      sourcesPromise,
+      preferLowThinking: hasAnyAttachment,
+      skipGrounding: false,
     });
+  });
+
+  // 1a. Ultra-Fast Smart Lens ("صوّر وافهم") Endpoint: Direct compressed image -> gemini-2.5-flash (thinkingBudget: 0) via generateContent
+  type SmartLensAction = "explain" | "solve" | "extract" | "nutrition";
+  let cachedSmartLensStep: FastModelStep | null = null;
+  const SMART_LENS_CASCADE: FastModelStep[] = [
+    { model: "gemini-2.5-flash", withGrounding: false, zeroThinking: true },
+    { model: "gemini-2.5-flash", withGrounding: false, zeroThinking: false },
+    { model: "gemini-3.5-flash-lite", withGrounding: false },
+    { model: "gemini-helium", withGrounding: false },
+  ];
+
+  app.post("/api/smart-lens", async (req, res) => {
+    let timedOut = false;
+    try {
+      const { imageBase64, mimeType, action } = req.body as {
+        imageBase64?: string;
+        mimeType?: string;
+        action?: SmartLensAction;
+      };
+
+      if (!imageBase64) {
+        return res.status(400).json({ error: "Image payload is required." });
+      }
+
+      const cleanMime =
+        (mimeType || "image/jpeg").split(";")[0].trim().toLowerCase() || "image/jpeg";
+      const normalizedAction: SmartLensAction =
+        action === "solve" || action === "extract" || action === "nutrition"
+          ? action
+          : "explain";
+
+      const actionPrompts: Record<SmartLensAction, { instruction: string; prompt: string }> = {
+        explain: {
+          instruction: `أنت أورا AI في وضع «صوّر وافهم». اشرح ما في الصورة بلغة عربية سلسة وواضحة ومبسطة (مع فهم العبارات بالدارجة الجزائرية أو الفرنسية أو الإنجليزية إذا ظهرت في الصورة وترجمة معناها للمستخدم بالعربية). ابدأ بملخص مباشر في أول سطر يوضح محتوى الصورة أو هدفها، ثم اعرض أهم التفاصيل في نقاط قصيرة مرتبة وسهلة القراءة بدون حشو أو إيموجي وبدون أي رموز Markdown مثل * أو #. إذا كانت الصورة تحتوي على وثيقة أو دواء أو تحليل أو منتج، فاشرح استخدامه أو معناه ببساطة ودقة.`,
+          prompt: "اشرح لي ما في هذه الصورة بوضوح وبساطة وبالعربية.",
+        },
+        solve: {
+          instruction: `أنت أورا AI معلم ذكي خبير في الرياضيات والفيزياء والعلوم واللغات والاختبارات. اقرأ السؤال أو التمرين أو المسألة الموجودة في الصورة بدقة رقمية وحرفية تامة، ثم حلّه خطوة بخطوة باللغة العربية بشكل منظم وواضح (1. المعطيات، 2. خطوات الحل، 3. النتيجة النهائية). إذا وجد أكثر من تمرين في الصورة فحلّ كل تمرين بترتيبه، واكتب الأرقام والرموز بدقة تامة بدون رموز Markdown مثل * أو #.`,
+          prompt: "اقرأ التمرين أو السؤال في هذه الصورة وحلّه خطوة بخطوة بوضوح.",
+        },
+        extract: {
+          instruction: `أنت محرك استخراج نصوص فائق الدقة (OCR). استخرج كل النصوص والأرقام والروابط الموجودة في الصورة كاملة بدقة حرفية تامة وبنفس الترتيب والأسطر المنطقية، بدون أي مقدمات أو شروحات إضافية وبدون رموز Markdown حتى يتمكن المستخدم من نسخ النص المستخرج مباشرة بضغطة واحدة. إذا كان هناك جدول، رتّبه في أسطر واضحة.`,
+          prompt: "استخرج كل النص الموجود في هذه الصورة كاملاً بدقة للنسخ الفوري فقط.",
+        },
+        nutrition: {
+          instruction: `أنت خبير تغذية ذكي. افحص الطعام أو المشروب أو ملصق المكونات الغذائية الموجود في الصورة وقدّم تحليلاً عربياً سريعاً ومرتباً يشمل:
+1. اسم الوجبة أو المكونات الظاهرة.
+2. السعرات الحرارية التقديرية الإجمالية (والسعرات لكل مكوّن رئيسي إن أمكن).
+3. القيم الغذائية التقريبية (البروتين، الكربوهيدرات، الدهون، السكريات).
+4. ملاحظة صحية عملية مختصرة (مثلاً: مناسب للدايت أو مرتفع السعرات/السكر).
+اكتب بأسلوب عربي واضح وخالٍ من رموز Markdown (* أو #).`,
+          prompt: "افحص الأكل أو المنتج في هذه الصورة وحلّل مكوناته وسعراته الحرارية بدقة.",
+        },
+      };
+
+      const selectedPrompt = actionPrompts[normalizedAction];
+      const contents = [
+        {
+          inlineData: {
+            mimeType: cleanMime,
+            data: imageBase64,
+          },
+        },
+        {
+          text: selectedPrompt.prompt,
+        },
+      ];
+
+      const steps = cachedSmartLensStep
+        ? [
+            cachedSmartLensStep,
+            ...SMART_LENS_CASCADE.filter(
+              (s) =>
+                s.model !== cachedSmartLensStep!.model ||
+                s.zeroThinking !== cachedSmartLensStep!.zeroThinking
+            ),
+          ]
+        : SMART_LENS_CASCADE;
+
+      const lensPromise = (async () => {
+        let lastErr: unknown = null;
+        for (const step of steps) {
+          if (timedOut) break;
+          try {
+            const config: Record<string, unknown> = {
+              systemInstruction: selectedPrompt.instruction,
+              maxOutputTokens: 4096,
+            };
+            if (step.zeroThinking) {
+              config.thinkingConfig = { thinkingBudget: 0 };
+            }
+            const response = await ai.models.generateContent({
+              model: step.model,
+              contents,
+              config: config as any,
+            });
+            const rawText = response.text || "";
+            const finalText =
+              normalizedAction === "extract"
+                ? rawText.replace(/^```[\w]*\n?/g, "").replace(/```$/g, "").trim()
+                : cleanText(rawText).trim();
+            if (!finalText) {
+              throw new Error("Empty Smart Lens response.");
+            }
+            cachedSmartLensStep = step;
+            return { text: finalText, model: step.model };
+          } catch (err) {
+            lastErr = err;
+            if (
+              cachedSmartLensStep &&
+              step.model === cachedSmartLensStep.model &&
+              step.zeroThinking === cachedSmartLensStep.zeroThinking
+            ) {
+              cachedSmartLensStep = null;
+            }
+          }
+        }
+        throw lastErr || new Error("Smart Lens analysis failed.");
+      })();
+
+      const result = await Promise.race([
+        lensPromise,
+        new Promise<never>((_, reject) =>
+          setTimeout(() => {
+            timedOut = true;
+            reject(new Error("Smart Lens timed out."));
+          }, 30000)
+        ),
+      ]);
+
+      return res.json(result);
+    } catch (err) {
+      const { status, message } = formatApiError(err, timedOut);
+      return res.status(status).json({ error: message });
+    }
   });
 
   // 1b. AI-Guided Photo Edit & Clarify Planner (free-tier gemini-3.5-flash-lite structured JSON)
@@ -675,7 +696,7 @@ Choose tasteful, clearly visible values in 'params' strictly tailored to both th
   - "دوّرها 90" / "rotate": rotateDeg=90 (or requested angle 90/180/270).
   - "اقلبها" / "flip": flipH=true (or flipV=true if vertical).
   - "قرّبها" / "zoom" / "crop": cropZoom=1.25-1.6.
-Keep 'reply' concise (1 short natural sentence in the user's exact language and dialect, with crisp natural phrasing) describing briefly what was adjusted. Never mention API keys, settings, or trailing filler questions like "كيف يمكنني مساعدتك؟".
+Keep 'reply' concise, formal, polite, and neutral (1 short sentence in the user's exact language and dialect, never using informal phrases like "يا صديقي", "يا أخي", "عزيزي", or "my friend") describing briefly what was adjusted. Never merge Arabic and Latin letters in a single word; place any foreign technical term in separate parentheses. Never mention API keys, settings, or trailing filler questions like "كيف يمكنني مساعدتك؟".
 - ${NO_MARKDOWN_RULE}
 - ${langRule}`,
         generation_config: { thinking_level: "minimal", temperature: 0.2 },
@@ -995,7 +1016,8 @@ Keep 'reply' concise (1 short natural sentence in the user's exact language and 
     text: string,
     resolvedLang: string,
     resolvedStyle: string,
-    attemptTimeoutMs = 18000
+    attemptTimeoutMs = 15000,
+    voiceName = "Charon"
   ): Promise<string | undefined> => {
     const runStream = async () => {
       const stream = await audioAi.interactions.create({
@@ -1017,7 +1039,7 @@ Keep 'reply' concise (1 short natural sentence in the user's exact language and 
           speech_config: [
             {
               language: resolvedLang,
-              voice: "Charon",
+              voice: voiceName,
             },
           ],
         },
@@ -1060,59 +1082,22 @@ Keep 'reply' concise (1 short natural sentence in the user's exact language and 
     mimeType: string;
     provider: string;
   }> => {
-    // 1. Primary: Gemini 2.5 Flash TTS with deep, warm, charismatic male voice (Charon)
-    if (Date.now() >= gemini25TtsCooldownUntil) {
-      try {
-        const audioData = await callGemini25Tts(trimmedText, resolvedStyle, 9000);
-        if (audioData) {
-          return {
-            audioBase64: audioData,
-            mimeType: "audio/wav",
-            provider: "gemini-2.5-tts-charon",
-          };
-        }
-      } catch (err) {
-        const { is429, isDaily } = isRateLimitError(err);
-        gemini25TtsCooldownUntil =
-          Date.now() +
-          (is429 ? (isDaily ? 30 * 60 * 1000 : 5 * 60 * 1000) : 60 * 1000);
-      }
-    }
-
-    // 2. Secondary: Gemini 3.1 Flash TTS with Charon male voice (when not on 429 cooldown)
-    if (Date.now() >= gemini31TtsCooldownUntil) {
-      try {
-        const audioData = await callGemini31Tts(trimmedText, resolvedStyle, 9000);
-        if (audioData) {
-          return {
-            audioBase64: audioData,
-            mimeType: "audio/wav",
-            provider: "gemini-3.1-tts-charon",
-          };
-        }
-      } catch (err) {
-        const { is429, isDaily } = isRateLimitError(err);
-        gemini31TtsCooldownUntil =
-          Date.now() +
-          (is429 ? (isDaily ? 30 * 60 * 1000 : 5 * 60 * 1000) : 60 * 1000);
-      }
-    }
-
-    // 3. Tertiary: Gemini 3.8 Flash Lite TTS with Charon male voice (when not on 429 cooldown)
+    // 1. Primary: Google Gemini 3.8 Flash TTS (streamed 24kHz audio with Charon voice)
     if (Date.now() >= geminiTtsCooldownUntil) {
       try {
-        const audioData = await callUnaryTts(
-          "gemini-3.8-flash-lite-tts",
+        const audioData = await callStreamingTtsAsWav(
+          "gemini-3.8-flash-tts",
           trimmedText,
           resolvedLang,
           resolvedStyle,
-          4500
+          9500,
+          "Charon"
         );
         if (audioData) {
           return {
             audioBase64: audioData,
             mimeType: "audio/wav",
-            provider: "gemini-3.8-tts-charon",
+            provider: "gemini-3.8-flash-tts-charon",
           };
         }
       } catch (err) {
@@ -1123,11 +1108,30 @@ Keep 'reply' concise (1 short natural sentence in the user's exact language and 
             ? isDaily
               ? 30 * 60 * 1000
               : 5 * 60 * 1000
-            : 10 * 60 * 1000);
+            : 2 * 60 * 1000);
       }
     }
 
-    // 2. Fast, crystal-clear multi-chunk cloud TTS fallback (Arabic + all world languages)
+    // 2. Secondary: Gemini 2.5 Flash TTS with Puck voice if not on cooldown
+    if (Date.now() >= gemini25TtsCooldownUntil) {
+      try {
+        const audioData = await callGemini25Tts(trimmedText, resolvedStyle, 2500);
+        if (audioData) {
+          return {
+            audioBase64: audioData,
+            mimeType: "audio/wav",
+            provider: "gemini-2.5-tts",
+          };
+        }
+      } catch (err) {
+        const { is429, isDaily } = isRateLimitError(err);
+        gemini25TtsCooldownUntil =
+          Date.now() +
+          (is429 ? (isDaily ? 30 * 60 * 1000 : 5 * 60 * 1000) : 3 * 60 * 1000);
+      }
+    }
+
+    // 3. Fast Google multi-chunk Cloud TTS fallback (Arabic + all world languages)
     const tl = toTranslateTtsLang(trimmedText, resolvedLang);
     const chunks = splitTextIntoSpeechChunks(trimmedText, 180);
     const buffers = await Promise.all(
@@ -1156,7 +1160,7 @@ Keep 'reply' concise (1 short natural sentence in the user's exact language and 
       .replace(/[\p{Extended_Pictographic}\uFE0F]/gu, " ")
       .replace(/\s+/g, " ")
       .trim()
-      .slice(0, 1800);
+      .slice(0, 4000);
   };
 
   const resolveTtsParams = (body: {
@@ -1165,18 +1169,22 @@ Keep 'reply' concise (1 short natural sentence in the user's exact language and 
     style?: string;
   }) => {
     const trimmedText = cleanTextForSpeech(body.text || "");
-    const resolvedLang = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/.test(trimmedText)
-      ? body.languageCode?.toLowerCase().startsWith("ar")
-        ? body.languageCode
-        : /[ٹڈڑںےھ]/.test(trimmedText)
+    const hasArabicChars = /[\u0600-\u06FF]/.test(trimmedText);
+    const urCount = (trimmedText.match(/[ٹڈڑںےھ]/g) || []).length;
+    const faCount = (trimmedText.match(/[پچژگ]/g) || []).length;
+    const resolvedLang = hasArabicChars
+      ? urCount >= 3 && urCount > trimmedText.length * 0.05
         ? "ur-PK"
-        : /[پچژگ]/.test(trimmedText)
+        : faCount >= 3 && faCount > trimmedText.length * 0.05
         ? "fa-IR"
+        : body.languageCode?.toLowerCase().startsWith("ar")
+        ? body.languageCode
         : "ar-SA"
       : body.languageCode || "en-US";
-    const resolvedStyle =
-      body.style ||
-      "deep, warm, rich, charismatic masculine voice with authentic native dialect rhythm, crystal-clear letter articulation (exact Arabic makharij), and natural expressive pauses";
+    const resolvedStyle = resolvedLang.toLowerCase().startsWith("ar")
+      ? "صوت عربي بشري متزن وواضح، راقٍ وطبيعي، ينطق جميع الحروف العربية ومخارجها بدقة وإتقان تام وبنبرة هادئة ومباشرة دون مبالغة."
+      : body.style ||
+        "Poised, articulate, natural human voice with crisp conversational cadence and calm professional clarity";
     const cacheKey = `Charon::${resolvedLang}::${resolvedStyle}::${trimmedText}`;
     return { trimmedText, resolvedLang, resolvedStyle, cacheKey };
   };
@@ -1283,21 +1291,14 @@ Keep 'reply' concise (1 short natural sentence in the user's exact language and 
         return res.send(mp3Buf);
       }
 
-      const audioData =
-        (await callStreamingTtsAsWav(
-          "gemini-3.8-flash-lite-tts",
-          trimmedText,
-          resolvedLang,
-          resolvedStyle,
-          10000
-        )) ||
-        (await callStreamingTtsAsWav(
-          "gemini-3.8-flash-tts",
-          trimmedText,
-          resolvedLang,
-          resolvedStyle,
-          10000
-        ));
+      const audioData = await callStreamingTtsAsWav(
+        "gemini-3.8-flash-tts",
+        trimmedText,
+        resolvedLang,
+        resolvedStyle,
+        10000,
+        "Charon"
+      );
 
       if (!audioData) {
         return res.status(502).json({ error: "Fallback audio stream produced no audio." });
@@ -1330,9 +1331,15 @@ Keep 'reply' concise (1 short natural sentence in the user's exact language and 
   const fallbackTtsCache = new Map<string, Buffer>();
 
   const toTranslateTtsLang = (text: string, languageCode?: string): string => {
-    if (/[ٹڈڑںےھ]/.test(text)) return "ur";
-    if (/[پچژگ]/.test(text)) return "fa";
-    if (/[\u0600-\u06FF]/.test(text)) return "ar";
+    const cleanLang = (languageCode || "").trim().toLowerCase();
+    if (/[\u0600-\u06FF]/.test(text)) {
+      if (cleanLang.startsWith("ar")) return "ar";
+      const urCount = (text.match(/[ٹڈڑںےھ]/g) || []).length;
+      const faCount = (text.match(/[پچژگ]/g) || []).length;
+      if (urCount >= 3 && urCount > text.length * 0.05) return "ur";
+      if (faCount >= 3 && faCount > text.length * 0.05) return "fa";
+      return "ar";
+    }
     if (/[\u0590-\u05FF]/.test(text)) return "iw";
     if (/[\u3040-\u30FF]/.test(text)) return "ja";
     if (/[\uAC00-\uD7AF]/.test(text)) return "ko";
@@ -1445,9 +1452,20 @@ Keep 'reply' concise (1 short natural sentence in the user's exact language and 
   app.post("/api/transcribe", async (req, res) => {
     let timedOut = false;
     try {
-      const { audioBase64, mimeType } = req.body as {
+      const {
+        audioBase64,
+        mimeType,
+        preferredLanguage,
+        lockedLanguageCode,
+        preferArabic,
+        bilingualTargetLanguage,
+      } = req.body as {
         audioBase64?: string;
         mimeType?: string;
+        preferredLanguage?: string;
+        lockedLanguageCode?: string;
+        preferArabic?: boolean;
+        bilingualTargetLanguage?: string;
       };
 
       if (!audioBase64) {
@@ -1456,6 +1474,24 @@ Keep 'reply' concise (1 short natural sentence in the user's exact language and 
 
       const cleanMimeType =
         (mimeType || "audio/webm").split(";")[0].trim().toLowerCase() || "audio/webm";
+
+      const normalizedLock = (lockedLanguageCode || "").trim();
+      const isArabicLocked =
+        normalizedLock.toLowerCase().startsWith("ar") ||
+        (!normalizedLock &&
+          !bilingualTargetLanguage &&
+          (Boolean(preferredLanguage && /^(ar|arab|عرب)/i.test(preferredLanguage)) ||
+            Boolean(preferArabic)));
+
+      const transcribePrompt = normalizedLock
+        ? isArabicLocked
+          ? `STRICT LANGUAGE LOCK (${normalizedLock} Arabic ONLY): Listen carefully and transcribe the speech STRICTLY into Arabic script (الأبجدية العربية فقط، مع دعم الدارجة الجزائرية وكل اللهجات العربية والفصحى). FORBIDDEN: NEVER output Hindi/Devanagari script, Urdu, Persian, English, French, or Latin letters. Return ONLY the Arabic spoken words.`
+          : `STRICT LANGUAGE LOCK (${normalizedLock} ONLY): Listen carefully and transcribe the spoken audio STRICTLY in language code ${normalizedLock} using its native script only. NEVER auto-detect another language (do NOT output Arabic or Hindi). Return ONLY the exact spoken words.`
+        : bilingualTargetLanguage
+        ? `Travel interpreter speech capture between Arabic (any dialect or MSA) and ${bilingualTargetLanguage}. Always write spoken Arabic strictly in Arabic script (never Devanagari/Hindi, Latin, Urdu, or Persian). Return ONLY the exact spoken words.`
+        : isArabicLocked
+        ? "استمع للصوت بدقة واكتب الكلام بالحروف العربية الصحيحة حصراً (دعم تام للدارجة الجزائرية والفصحى). ممنوع تماماً الكتابة بالهندية أو الفرنسية أو الإنجليزية أو اللاتينية أو الأردية. أعد النص العربي المنطوق فقط."
+        : "Automatically detect the exact spoken language and regional dialect. Always write spoken Arabic strictly in Arabic script (never Latin, Hindi, Persian, or Urdu). Return ONLY the exact transcription text.";
 
       const interaction = await Promise.race([
         audioAi.interactions.create({
@@ -1468,7 +1504,7 @@ Keep 'reply' concise (1 short natural sentence in the user's exact language and 
             },
             {
               type: "text",
-              text: "Automatically detect the exact spoken language and regional dialect (including ALL Arabic dialects such as Algerian, Moroccan, Tunisian, Egyptian, Levantine, Gulf, Iraqi, Sudanese, MSA, as well as English, French, Spanish, German, Turkish, and every other language in the world). Transcribe the spoken words faithfully in their original language, dialect, and native script. Return ONLY the exact transcription text with no extra labels or commentary.",
+              text: transcribePrompt,
             },
           ],
           store: false,
@@ -1481,8 +1517,13 @@ Keep 'reply' concise (1 short natural sentence in the user's exact language and 
         ),
       ]);
 
+      let transcript = (interaction.output_text || "").trim();
+      if (isArabicLocked) {
+        transcript = transcript.replace(/[\u0900-\u097F]+/g, " ").replace(/\s+/g, " ").trim();
+      }
+
       return res.json({
-        transcript: (interaction.output_text || "").trim(),
+        transcript,
       });
     } catch (err) {
       const { status, message } = formatApiError(err, timedOut);
@@ -1511,7 +1552,7 @@ Keep 'reply' concise (1 short natural sentence in the user's exact language and 
         ? "Detect the language of the candidate's input and write the entire CV strictly in that exact same language."
         : `CRITICAL: Write the entire CV/Resume strictly in ${targetLanguage}, using natural professional terminology for job applications in that language.`;
 
-    await streamGeminiResponse(res, {
+    await generateGeminiDirectResponse(res, {
       input: `Candidate Name: ${fullName.trim()}\nTarget Job Title: ${jobTitle.trim()}\nKey Skills: ${skills?.trim() || "Relevant industry skills"}\nWork Experience & Achievements: ${experience?.trim() || "Entry to mid-level experience"}`,
       systemInstruction: `You are Aura's executive CV Builder and Career Coach. Generate a clean, ATS-ready, modern, immediately copy-pasteable Resume/CV written in smooth, natural plain-text paragraphs with clear plain section titles (Professional Summary, Core Skills, Professional Experience, Education and Highlights) and zero numbered lists, dashes, or bullet symbols. Do NOT include any introductory chatter like "Here is your resume:" — output ONLY the polished plain-text CV ready to copy. ${NO_MARKDOWN_RULE} ${langRule}`,
     });
@@ -1568,7 +1609,7 @@ Keep 'reply' concise (1 short natural sentence in the user's exact language and 
       promptInput = `Create social media captions and content ideas in ${resolvedLang} for:\n\n${text.trim()}`;
     }
 
-    await streamGeminiResponse(res, {
+    await generateGeminiDirectResponse(res, {
       input: promptInput,
       systemInstruction,
     });
@@ -1581,6 +1622,8 @@ Keep 'reply' concise (1 short natural sentence in the user's exact language and 
       res.setHeader("Content-Type", "application/javascript; charset=utf-8");
       res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
       res.setHeader("Service-Worker-Allowed", "/");
+    } else if (filePath.endsWith("index.html")) {
+      res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
     }
   };
 
@@ -1600,7 +1643,14 @@ Keep 'reply' concise (1 short natural sentence in the user's exact language and 
     const distPath = path.resolve(__dirname, "dist");
     if (fs.existsSync(distPath)) {
       app.use(express.static(distPath, { setHeaders: setPwaHeaders }));
-      app.get("*", (_req, res) => {
+      app.get("*", (req, res) => {
+        if (
+          req.path.startsWith("/assets/") ||
+          /\.(?:js|mjs|css|map|png|svg|ico|webp|jpg|jpeg)$/i.test(req.path)
+        ) {
+          return res.status(404).end();
+        }
+        res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
         res.sendFile(path.join(distPath, "index.html"));
       });
     }
@@ -1608,15 +1658,23 @@ Keep 'reply' concise (1 short natural sentence in the user's exact language and 
 
   app.listen(PORT, "0.0.0.0", () => {
     console.log(`Aura AI server listening on http://localhost:${PORT}`);
-    // Pre-warm the Gemini connection so the user's very first message gets instant TTFT
-    ai.interactions
-      .create({
-        model: "gemini-3.5-flash-lite",
-        input: "ok",
-        generation_config: { thinking_level: "minimal", max_output_tokens: 1 },
-        store: false,
-      })
-      .catch(() => {});
+    // Probe and warm the fastest working generateContent model so the very first user request has minimal latency
+    (async () => {
+      for (const step of FAST_MODEL_CASCADE) {
+        try {
+          await callDirectGenerateContent(step, "ok", "Reply OK.");
+          cachedFastStep = step;
+          cachedSmartLensStep = {
+            model: step.model,
+            withGrounding: false,
+            zeroThinking: step.zeroThinking,
+          };
+          break;
+        } catch {
+          // continue probing next fallback
+        }
+      }
+    })();
   });
 }
 
