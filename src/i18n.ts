@@ -202,7 +202,8 @@ const EN: AppTranslations = {
   },
   topBar: {
     languageLabel: "Assistant Language",
-    smartLensLabel: "صوّر وافهم",
+    smartLensLabel:     "Snap & Understand",
+
     chatColorsLabel: "Chat Colors",
     fullScreenThemeTitle: "Full-Screen Theme",
   },
