@@ -111,19 +111,28 @@ const RTL_LANG_IDS = new Set([
 
 export function findLanguageOption(idOrName: string): LanguageOption {
   const clean = (idOrName || "").trim();
+  const lower = clean.toLowerCase();
+  const iso2 = lower.slice(0, 2);
+  const looksLikeCode = /^[a-z]{2}([-_][a-z0-9]+)?$/i.test(clean);
+
   const matched = WORLD_LANGUAGES.find(
     (l) =>
-      l.id.toLowerCase() === clean.toLowerCase() ||
-      l.label.toLowerCase() === clean.toLowerCase() ||
-      l.nativeLabel.toLowerCase() === clean.toLowerCase()
+      l.id.toLowerCase() === lower ||
+      l.label.toLowerCase() === lower ||
+      l.nativeLabel.toLowerCase() === lower ||
+      l.bcp47.toLowerCase() === lower ||
+      (looksLikeCode && l.id !== "auto" && l.bcp47.slice(0, 2).toLowerCase() === iso2)
   );
   if (matched) return matched;
-  const isRtl = RTL_LANG_IDS.has(clean.toLowerCase()) || containsRtlScript(clean);
+  const isRtl =
+    RTL_LANG_IDS.has(lower) ||
+    containsRtlScript(clean) ||
+    (looksLikeCode && ["ar", "ur", "fa", "ps", "ku", "he"].includes(iso2));
   return {
     id: clean || "auto",
     label: clean || "Auto-Detect",
     nativeLabel: clean || "Auto-Detect",
-    bcp47: isRtl ? "ar-SA" : "en-US",
+    bcp47: looksLikeCode ? clean : isRtl ? "ar-SA" : "en-US",
     isRtl,
   };
 }
@@ -134,13 +143,13 @@ export function containsRtlScript(text: string): boolean {
 
 export function isRtlLanguage(langIdOrText: string): boolean {
   if (!langIdOrText) return false;
-  const opt = WORLD_LANGUAGES.find(
-    (l) => l.id.toLowerCase() === langIdOrText.trim().toLowerCase()
-  );
-  if (opt) return Boolean(opt.isRtl);
+  const opt = findLanguageOption(langIdOrText);
+  if (opt && opt.id !== "auto") return Boolean(opt.isRtl);
+  const lower = langIdOrText.trim().toLowerCase();
   return (
-    RTL_LANG_IDS.has(langIdOrText.trim().toLowerCase()) ||
-    containsRtlScript(langIdOrText)
+    RTL_LANG_IDS.has(lower) ||
+    containsRtlScript(langIdOrText) ||
+    ["ar", "ur", "fa", "ps", "ku", "he"].includes(lower.slice(0, 2))
   );
 }
 
