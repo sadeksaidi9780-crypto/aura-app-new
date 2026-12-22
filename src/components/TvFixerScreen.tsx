@@ -197,7 +197,8 @@ export const TvFixerScreen: React.FC<TvFixerScreenProps> = ({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           problemText: params.text,
-          targetLanguage: lang2,
+          targetLanguage: selectedLanguage,
+          language: selectedLanguage,
           history: historyPayload,
           ...(params.imgBase64
             ? {
@@ -526,6 +527,7 @@ export const TvFixerScreen: React.FC<TvFixerScreenProps> = ({
                       {copy.diagnosisLabel}
                     </div>
                     <p
+                      dir="auto"
                       className="text-sm sm:text-base font-bold leading-relaxed"
                       data-tv-diagnosis="true"
                     >

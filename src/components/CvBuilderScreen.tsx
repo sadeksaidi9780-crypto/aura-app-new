@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { BriefcaseBusiness, Check, Copy, Eraser } from "lucide-react";
-import { isRtlLanguage } from "../data/worldLanguages";
+import { containsRtlScript, isRtlLanguage } from "../data/worldLanguages";
 import { getTranslations } from "../i18n";
 import { CV_TARGET_LANGUAGES, PREMIUM_PRODUCTS } from "../types";
 import { getMonetizationCopy } from "../utils/monetizationTranslations";
@@ -52,8 +52,9 @@ export const CvBuilderScreen: React.FC<CvBuilderScreenProps> = ({
   const [skills, setSkills] = useState(() => initialDraft.skills || "");
   const [experience, setExperience] = useState(() => initialDraft.experience || "");
   const [targetLanguage, setTargetLanguage] = useState<string>(() =>
-    selectedLanguage === "auto" ? "English" : selectedLanguage
+    selectedLanguage || "auto"
   );
+  const [customTargetLang, setCustomTargetLang] = useState("");
   const [cvOutput, setCvOutput] = useState(() => cleanText(initialDraft.cvOutput || ""));
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -85,6 +86,11 @@ export const CvBuilderScreen: React.FC<CvBuilderScreenProps> = ({
     setCvOutput("");
     setLoading(true);
 
+    const effectiveTargetLang =
+      targetLanguage === "__custom__"
+        ? customTargetLang.trim() || "auto"
+        : targetLanguage;
+
     try {
       const fullText = await streamSsePost(
         "/api/cv-builder",
@@ -93,7 +99,7 @@ export const CvBuilderScreen: React.FC<CvBuilderScreenProps> = ({
           jobTitle: jobTitle.trim(),
           skills: skills.trim(),
           experience: experience.trim(),
-          targetLanguage,
+          targetLanguage: effectiveTargetLang,
         },
         {
           timeoutMs: 60000,
@@ -141,8 +147,16 @@ export const CvBuilderScreen: React.FC<CvBuilderScreenProps> = ({
     );
   }
 
+  const effectiveLangForDir =
+    targetLanguage === "__custom__"
+      ? customTargetLang.trim() || "auto"
+      : targetLanguage;
   const outputIsRtl =
-    isRtlLanguage(targetLanguage) || isRtlLanguage(cvOutput) || t.isRtl;
+    cvOutput.trim().length > 0
+      ? containsRtlScript(cvOutput)
+      : effectiveLangForDir === "auto"
+      ? t.isRtl
+      : isRtlLanguage(effectiveLangForDir);
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start animate-aura-enter">
@@ -177,7 +191,7 @@ export const CvBuilderScreen: React.FC<CvBuilderScreenProps> = ({
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
             placeholder={t.cv.namePlaceholder}
-            dir={/[\u0600-\u06FF]/.test(fullName) ? "rtl" : t.isRtl ? "rtl" : "ltr"}
+            dir="auto"
             className="w-full min-h-[44px] px-3.5 rounded-xl aura-input text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aura-accent)]"
           />
         </div>
@@ -192,7 +206,7 @@ export const CvBuilderScreen: React.FC<CvBuilderScreenProps> = ({
             value={jobTitle}
             onChange={(e) => setJobTitle(e.target.value)}
             placeholder={t.cv.jobTitlePlaceholder}
-            dir={/[\u0600-\u06FF]/.test(jobTitle) ? "rtl" : t.isRtl ? "rtl" : "ltr"}
+            dir="auto"
             className="w-full min-h-[44px] px-3.5 rounded-xl aura-input text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aura-accent)]"
           />
         </div>
@@ -207,7 +221,7 @@ export const CvBuilderScreen: React.FC<CvBuilderScreenProps> = ({
             value={skills}
             onChange={(e) => setSkills(e.target.value)}
             placeholder={t.cv.skillsPlaceholder}
-            dir={/[\u0600-\u06FF]/.test(skills) ? "rtl" : t.isRtl ? "rtl" : "ltr"}
+            dir="auto"
             className="w-full min-h-[44px] px-3.5 rounded-xl aura-input text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aura-accent)]"
           />
         </div>
@@ -222,7 +236,7 @@ export const CvBuilderScreen: React.FC<CvBuilderScreenProps> = ({
             value={experience}
             onChange={(e) => setExperience(e.target.value)}
             placeholder={t.cv.experiencePlaceholder}
-            dir={/[\u0600-\u06FF]/.test(experience) ? "rtl" : t.isRtl ? "rtl" : "ltr"}
+            dir="auto"
             className="w-full p-3.5 rounded-2xl aura-input text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aura-accent)]"
           />
         </div>
@@ -249,7 +263,26 @@ export const CvBuilderScreen: React.FC<CvBuilderScreenProps> = ({
                 {lang.nativeLabel}
               </option>
             ))}
+            <option
+              value="__custom__"
+              style={{
+                backgroundColor: "var(--aura-surface)",
+                color: "var(--aura-text)",
+              }}
+            >
+              Other language · لغة أخرى...
+            </option>
           </select>
+          {targetLanguage === "__custom__" && (
+            <input
+              type="text"
+              dir="auto"
+              value={customTargetLang}
+              onChange={(e) => setCustomTargetLang(e.target.value)}
+              placeholder="e.g. Kabyle, Swahili, Kurdish, Polish..."
+              className="mt-2 w-full min-h-[40px] px-3 rounded-xl aura-input text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aura-accent)]"
+            />
+          )}
         </div>
 
         {errorMsg && (

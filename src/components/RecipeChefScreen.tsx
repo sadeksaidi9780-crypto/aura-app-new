@@ -175,7 +175,8 @@ export const RecipeChefScreen: React.FC<RecipeChefScreenProps> = ({
         body: JSON.stringify({
           query: effectiveQuery,
           servings,
-          targetLanguage: lang2,
+          targetLanguage: selectedLanguage,
+          language: selectedLanguage,
           ...(hasPhoto
             ? {
                 dishImage: {
@@ -451,6 +452,7 @@ export const RecipeChefScreen: React.FC<RecipeChefScreenProps> = ({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={copy.dishPlaceholder}
+              dir="auto"
               className="w-full h-11 px-3.5 rounded-xl aura-input text-sm focus:outline-none focus:ring-2 focus:ring-[var(--aura-accent)]"
             />
             <div className="space-y-1.5 pt-0.5">
@@ -790,7 +792,7 @@ export const RecipeChefScreen: React.FC<RecipeChefScreenProps> = ({
                 <Sparkles className="w-4 h-4 shrink-0" />
                 <span>{copy.chefTipTitle}</span>
               </div>
-              <p className="text-xs sm:text-sm leading-relaxed aura-text">{recipe.chefTip}</p>
+              <p dir="auto" className="text-xs sm:text-sm leading-relaxed aura-text">{recipe.chefTip}</p>
             </div>
           )}
         </div>

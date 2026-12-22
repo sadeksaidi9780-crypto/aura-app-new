@@ -76,6 +76,7 @@ export const SmartWriterScreen: React.FC<SmartWriterScreenProps> = ({
   const [targetLanguage, setTargetLanguage] = useState<string>(() =>
     getDefaultTargetLang(selectedLanguage, "translate")
   );
+  const [customTargetLang, setCustomTargetLang] = useState("");
   const [tone, setTone] = useState<SmartWriterTone>("formal");
   const [resultText, setResultText] = useState("");
   const [loading, setLoading] = useState(false);
@@ -128,13 +129,18 @@ export const SmartWriterScreen: React.FC<SmartWriterScreenProps> = ({
     setResultText("");
     setLoading(true);
 
+    const effectiveTargetLang =
+      targetLanguage === "__custom__"
+        ? customTargetLang.trim() || "auto"
+        : targetLanguage;
+
     try {
       const fullText = await streamSsePost(
         "/api/smart-writer",
         {
           mode,
           text: inputText.trim(),
-          targetLanguage,
+          targetLanguage: effectiveTargetLang,
           tone,
         },
         {
@@ -189,16 +195,25 @@ export const SmartWriterScreen: React.FC<SmartWriterScreenProps> = ({
     });
   };
 
-  const inputIsRtl = containsRtlScript(inputText) ? true : t.isRtl;
+  const effectiveLangForDisplay =
+    targetLanguage === "__custom__"
+      ? customTargetLang.trim() || "Auto"
+      : targetLanguage;
   const outputIsRtl =
-    isRtlLanguage(targetLanguage) ||
-    containsRtlScript(resultText) ||
-    t.isRtl;
+    resultText.trim().length > 0
+      ? containsRtlScript(resultText)
+      : effectiveLangForDisplay === "auto"
+      ? t.isRtl
+      : isRtlLanguage(effectiveLangForDisplay);
 
   const targetLangNative =
-    SMART_WRITER_LANGUAGES.find((l) => l.id === targetLanguage)?.nativeLabel ||
-    findLanguageOption(targetLanguage).nativeLabel ||
-    targetLanguage;
+    targetLanguage === "auto"
+      ? "Auto · Match Input"
+      : targetLanguage === "__custom__"
+      ? customTargetLang.trim() || "Custom"
+      : SMART_WRITER_LANGUAGES.find((l) => l.id === targetLanguage)?.nativeLabel ||
+        findLanguageOption(targetLanguage).nativeLabel ||
+        targetLanguage;
 
   if (!hasAccess) {
     return (
@@ -316,7 +331,7 @@ export const SmartWriterScreen: React.FC<SmartWriterScreenProps> = ({
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
               placeholder={activeModeCopy.placeholder}
-              dir={inputIsRtl ? "rtl" : "ltr"}
+              dir="auto"
               className="w-full p-3.5 rounded-2xl aura-input text-sm leading-relaxed focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aura-accent)] resize-y min-h-[150px]"
             />
           </div>
@@ -335,6 +350,17 @@ export const SmartWriterScreen: React.FC<SmartWriterScreenProps> = ({
                 onChange={(e) => setTargetLanguage(e.target.value)}
                 className="w-full min-h-[46px] px-3.5 rounded-xl aura-input text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aura-accent)] cursor-pointer"
               >
+                {mode !== "translate" && (
+                  <option
+                    value="auto"
+                    style={{
+                      backgroundColor: "var(--aura-surface)",
+                      color: "var(--aura-text)",
+                    }}
+                  >
+                    Auto · Match Input · كشف تلقائي
+                  </option>
+                )}
                 {SMART_WRITER_LANGUAGES.map((lang) => (
                   <option
                     key={lang.id}
@@ -347,7 +373,26 @@ export const SmartWriterScreen: React.FC<SmartWriterScreenProps> = ({
                     {lang.nativeLabel}
                   </option>
                 ))}
+                <option
+                  value="__custom__"
+                  style={{
+                    backgroundColor: "var(--aura-surface)",
+                    color: "var(--aura-text)",
+                  }}
+                >
+                  Other language · لغة أخرى...
+                </option>
               </select>
+              {targetLanguage === "__custom__" && (
+                <input
+                  type="text"
+                  dir="auto"
+                  value={customTargetLang}
+                  onChange={(e) => setCustomTargetLang(e.target.value)}
+                  placeholder="e.g. Kabyle, Swahili, Kurdish, Egyptian..."
+                  className="mt-2 w-full min-h-[40px] px-3 rounded-xl aura-input text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aura-accent)]"
+                />
+              )}
             </div>
 
             <div>

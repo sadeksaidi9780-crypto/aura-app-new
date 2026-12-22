@@ -185,7 +185,8 @@ export const FloorPlanScreen: React.FC<FloorPlanScreenProps> = ({
           rooms: trimmedRooms,
           customLayout: trimmedCustom,
           style,
-          targetLanguage: lang2,
+          targetLanguage: selectedLanguage,
+          language: selectedLanguage,
           ...(hasSketch
             ? {
                 sketchImage: {
@@ -509,6 +510,7 @@ export const FloorPlanScreen: React.FC<FloorPlanScreenProps> = ({
               value={dimensions}
               onChange={(e) => setDimensions(e.target.value)}
               placeholder={copy.dimensionsPlaceholder}
+              dir="auto"
               className="w-full h-11 px-3.5 rounded-xl aura-input text-sm focus:outline-none focus:ring-2 focus:ring-[var(--aura-accent)]"
             />
             <div className="flex flex-wrap gap-1.5 pt-0.5">
@@ -540,6 +542,7 @@ export const FloorPlanScreen: React.FC<FloorPlanScreenProps> = ({
               value={rooms}
               onChange={(e) => setRooms(e.target.value)}
               placeholder={copy.roomsPlaceholder}
+              dir="auto"
               className="w-full px-3.5 py-2.5 rounded-xl aura-input text-sm leading-relaxed resize-y focus:outline-none focus:ring-2 focus:ring-[var(--aura-accent)]"
             />
           </div>
@@ -558,6 +561,7 @@ export const FloorPlanScreen: React.FC<FloorPlanScreenProps> = ({
               value={customLayout}
               onChange={(e) => setCustomLayout(e.target.value)}
               placeholder={copy.customLayoutPlaceholder}
+              dir="auto"
               className="w-full px-3.5 py-2.5 rounded-xl aura-input text-sm leading-relaxed resize-y focus:outline-none focus:ring-2 focus:ring-[var(--aura-accent)]"
             />
           </div>
@@ -748,7 +752,7 @@ export const FloorPlanScreen: React.FC<FloorPlanScreenProps> = ({
                 <Lightbulb className="w-4 h-4 shrink-0" />
                 <span>{copy.adviceTitle}</span>
               </div>
-              <p className="text-xs sm:text-sm leading-relaxed whitespace-pre-wrap aura-text">
+              <p dir="auto" className="text-xs sm:text-sm leading-relaxed whitespace-pre-wrap aura-text">
                 {advice}
               </p>
             </div>

@@ -3,10 +3,13 @@ import {
   Camera,
   Check,
   Copy,
+  Globe,
   Image as ImageIcon,
+  MessageSquare,
   Scan,
   X,
 } from "lucide-react";
+import { WORLD_LANGUAGES, isRtlLanguage } from "../data/worldLanguages";
 import {
   SmartLensTranslationKey,
   resolveShortLangCode,
@@ -187,9 +190,27 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
   titleLabel,
   selectedLanguage = "auto",
 }) => {
-  const shortLang = resolveShortLangCode(selectedLanguage);
-  const isRtl = ["ar", "ur", "fa", "he", "ps", "ku"].includes(shortLang);
-  const resolvedTitle = titleLabel || tSmartLens("title", selectedLanguage);
+  const [lensLanguage, setLensLanguage] = useState<string>(selectedLanguage || "auto");
+  const [customLensLanguage, setCustomLensLanguage] = useState("");
+  const [userPrompt, setUserPrompt] = useState("");
+
+  useEffect(() => {
+    setLensLanguage(selectedLanguage || "auto");
+  }, [selectedLanguage]);
+
+  const effectiveLensLang =
+    lensLanguage === "__custom__"
+      ? customLensLanguage.trim() || "auto"
+      : lensLanguage || selectedLanguage || "auto";
+  const shortLang = resolveShortLangCode(effectiveLensLang);
+  const isRtl =
+    effectiveLensLang === "auto"
+      ? ["ar", "ur", "fa", "he", "ps", "ku"].includes(shortLang)
+      : isRtlLanguage(effectiveLensLang);
+  const resolvedTitle =
+    effectiveLensLang !== selectedLanguage
+      ? tSmartLens("title", effectiveLensLang)
+      : titleLabel || tSmartLens("title", effectiveLensLang);
 
   const [image, setImage] = useState<CompressedImage | null>(() => {
     try {
@@ -320,14 +341,15 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
           imageBase64: targetImage.base64,
           mimeType: targetImage.mimeType,
           action,
-          targetLanguage: shortLang,
+          targetLanguage: effectiveLensLang,
+          ...(userPrompt.trim() ? { userPrompt: userPrompt.trim() } : {}),
         }),
         signal: controller.signal,
       });
 
       const data = (await response.json()) as { text?: string; error?: string };
       if (!response.ok) {
-        throw new Error(data.error || tSmartLens("analyze_error", selectedLanguage));
+        throw new Error(data.error || tSmartLens("analyze_error", effectiveLensLang));
       }
       const cleanOutput = String(data.text || "").trim();
       setResultText(cleanOutput);
@@ -345,7 +367,7 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
       setErrorMsg(
         err instanceof Error
           ? err.message
-          : tSmartLens("process_error", selectedLanguage)
+          : tSmartLens("process_error", effectiveLensLang)
       );
     } finally {
       if (abortControllerRef.current === controller) {
@@ -362,7 +384,7 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
   const handleFilePicked = async (file: File | undefined) => {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
-      setErrorMsg(tSmartLens("invalid_image_error", selectedLanguage));
+      setErrorMsg(tSmartLens("invalid_image_error", effectiveLensLang));
       return;
     }
 
@@ -389,8 +411,8 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
     try {
       const compressed = await compressImageMax800(
         file,
-        tSmartLens("process_error", selectedLanguage),
-        tSmartLens("process_error", selectedLanguage)
+        tSmartLens("process_error", effectiveLensLang),
+        tSmartLens("process_error", effectiveLensLang)
       );
       saveSnapToSession(compressed.dataUrl, pendingAction);
       setImage(compressed);
@@ -402,7 +424,7 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
       setErrorMsg(
         err instanceof Error
           ? err.message
-          : tSmartLens("process_error", selectedLanguage)
+          : tSmartLens("process_error", effectiveLensLang)
       );
     }
   };
@@ -564,7 +586,7 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
                 {resolvedTitle}
               </h2>
               <p className="text-[11px] aura-text-muted truncate">
-                {tSmartLens("subtitle", selectedLanguage)}
+                {tSmartLens("subtitle", effectiveLensLang)}
               </p>
             </div>
           </div>
@@ -572,8 +594,8 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
           <button
             type="button"
             onClick={handleExplicitClose}
-            aria-label={tSmartLens("close_aria", selectedLanguage)}
-            title={tSmartLens("close_aria", selectedLanguage)}
+            aria-label={tSmartLens("close_aria", effectiveLensLang)}
+            title={tSmartLens("close_aria", effectiveLensLang)}
             className="w-10 h-10 rounded-full aura-btn-secondary flex items-center justify-center hover:opacity-85 active:scale-95 transition-all shrink-0"
           >
             <X className="w-5 h-5" />
@@ -593,7 +615,7 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
               className="min-h-[52px] px-3 py-2.5 rounded-2xl aura-btn-primary font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 hover:brightness-110 active:scale-[0.98] transition-all disabled:opacity-60"
             >
               <Camera className="w-4.5 h-4.5 shrink-0" />
-              <span>{tSmartLens("take_photo", selectedLanguage)}</span>
+              <span>{tSmartLens("take_photo", effectiveLensLang)}</span>
             </button>
 
             <button
@@ -603,8 +625,89 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
               className="min-h-[52px] px-3 py-2.5 rounded-2xl aura-btn-secondary font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 hover:opacity-90 active:scale-[0.98] transition-all disabled:opacity-60"
             >
               <ImageIcon className="w-4.5 h-4.5 aura-accent-text shrink-0" />
-              <span>{tSmartLens("choose_gallery", selectedLanguage)}</span>
+              <span>{tSmartLens("choose_gallery", effectiveLensLang)}</span>
             </button>
+          </div>
+
+          {/* All-World-Languages Selector & Optional Multilingual Question */}
+          <div
+            style={{
+              backgroundColor: "var(--aura-surface)",
+              borderColor: "var(--aura-border)",
+            }}
+            className="rounded-2xl border p-3 sm:p-3.5 space-y-2.5"
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="space-y-1">
+                <label
+                  htmlFor="smart-lens-lang"
+                  className="flex items-center gap-1.5 text-[11px] font-semibold aura-text-muted"
+                >
+                  <Globe className="w-3.5 h-3.5 aura-accent-text shrink-0" />
+                  <span>{tSmartLens("output_lang_label", effectiveLensLang)}</span>
+                </label>
+                <select
+                  id="smart-lens-lang"
+                  value={lensLanguage}
+                  onChange={(e) => setLensLanguage(e.target.value)}
+                  className="w-full h-10 px-3 rounded-xl aura-input text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[var(--aura-accent)]"
+                >
+                  {WORLD_LANGUAGES.map((lang) => (
+                    <option
+                      key={lang.id}
+                      value={lang.id}
+                      style={{
+                        backgroundColor: "var(--aura-surface)",
+                        color: "var(--aura-text)",
+                      }}
+                    >
+                      {lang.nativeLabel}
+                      {lang.id !== "auto" && lang.nativeLabel !== lang.label
+                        ? ` · ${lang.label}`
+                        : ""}
+                    </option>
+                  ))}
+                  <option
+                    value="__custom__"
+                    style={{
+                      backgroundColor: "var(--aura-surface)",
+                      color: "var(--aura-text)",
+                    }}
+                  >
+                    {tSmartLens("other_lang_option", effectiveLensLang)}
+                  </option>
+                </select>
+                {lensLanguage === "__custom__" && (
+                  <input
+                    type="text"
+                    dir="auto"
+                    value={customLensLanguage}
+                    onChange={(e) => setCustomLensLanguage(e.target.value)}
+                    placeholder={tSmartLens("custom_lang_placeholder", effectiveLensLang)}
+                    className="w-full h-9 px-3 rounded-xl aura-input text-xs focus:outline-none focus:ring-2 focus:ring-[var(--aura-accent)]"
+                  />
+                )}
+              </div>
+
+              <div className="space-y-1">
+                <label
+                  htmlFor="smart-lens-note"
+                  className="flex items-center gap-1.5 text-[11px] font-semibold aura-text-muted"
+                >
+                  <MessageSquare className="w-3.5 h-3.5 aura-accent-text shrink-0" />
+                  <span>{tSmartLens("note_label", effectiveLensLang)}</span>
+                </label>
+                <input
+                  id="smart-lens-note"
+                  type="text"
+                  dir="auto"
+                  value={userPrompt}
+                  onChange={(e) => setUserPrompt(e.target.value)}
+                  placeholder={tSmartLens("note_placeholder", effectiveLensLang)}
+                  className="w-full h-10 px-3 rounded-xl aura-input text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[var(--aura-accent)]"
+                />
+              </div>
+            </div>
           </div>
 
           {/* Empty Helper State before Image Selection */}
@@ -620,10 +723,10 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
                 <Scan className="w-6 h-6" />
               </div>
               <h3 className="text-sm sm:text-base font-bold">
-                {tSmartLens("empty_title", selectedLanguage)}
+                {tSmartLens("empty_title", effectiveLensLang)}
               </h3>
               <p className="text-xs sm:text-sm aura-text-muted max-w-md mx-auto leading-relaxed">
-                {tSmartLens("empty_desc", selectedLanguage)}
+                {tSmartLens("empty_desc", effectiveLensLang)}
               </p>
             </div>
           )}
@@ -633,7 +736,7 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
             <div className="w-full rounded-xl overflow-hidden flex items-center justify-center">
               <img
                 src={image.dataUrl}
-                alt={tSmartLens("preview_alt", selectedLanguage)}
+                alt={tSmartLens("preview_alt", effectiveLensLang)}
                 className="w-full max-h-72 sm:max-h-80 object-contain rounded-xl block"
               />
             </div>
@@ -642,7 +745,7 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
           {/* 3 Interactive Mode Cards (visible immediately on initial screen & after capture) */}
           <div className="space-y-2">
             <p className="text-xs font-semibold aura-text-muted">
-              {tSmartLens("choose_action", selectedLanguage)}
+              {tSmartLens("choose_action", effectiveLensLang)}
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               {MODE_CARDS.map((card) => {
@@ -669,7 +772,7 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
                   >
                     <div className="flex items-center justify-between gap-2 w-full">
                       <span className="text-xs sm:text-sm font-bold leading-snug">
-                        {tSmartLens(card.titleKey, selectedLanguage)}
+                        {tSmartLens(card.titleKey, effectiveLensLang)}
                       </span>
                       {card.hasNewBadge && (
                         <span
@@ -679,7 +782,7 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
                               : "aura-accent-pill"
                           }`}
                         >
-                          {tSmartLens("badge_new", selectedLanguage)}
+                          {tSmartLens("badge_new", effectiveLensLang)}
                         </span>
                       )}
                     </div>
@@ -688,7 +791,7 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
                         isActive ? "opacity-90" : "aura-text-muted"
                       }`}
                     >
-                      {tSmartLens(card.descKey, selectedLanguage)}
+                      {tSmartLens(card.descKey, effectiveLensLang)}
                     </span>
                   </button>
                 );
@@ -717,7 +820,7 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
                 />
               </span>
               <span className="text-xs sm:text-sm font-semibold">
-                {tSmartLens("analyzing", selectedLanguage)}
+                {tSmartLens("analyzing", effectiveLensLang)}
               </span>
             </div>
           )}
@@ -742,8 +845,8 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
               <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--aura-border)]">
                 <span className="text-xs sm:text-sm font-bold aura-accent-text">
                   {activeModeCard
-                    ? tSmartLens(activeModeCard.titleKey, selectedLanguage)
-                    : tSmartLens("result_fallback", selectedLanguage)}
+                    ? tSmartLens(activeModeCard.titleKey, effectiveLensLang)
+                    : tSmartLens("result_fallback", effectiveLensLang)}
                 </span>
                 <button
                   type="button"
@@ -753,17 +856,20 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
                   {copied ? (
                     <>
                       <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                      <span>{tSmartLens("copied", selectedLanguage)}</span>
+                      <span>{tSmartLens("copied", effectiveLensLang)}</span>
                     </>
                   ) : (
                     <>
                       <Copy className="w-3.5 h-3.5 shrink-0" />
-                      <span>{tSmartLens("copy_answer", selectedLanguage)}</span>
+                      <span>{tSmartLens("copy_answer", effectiveLensLang)}</span>
                     </>
                   )}
                 </button>
               </div>
-              <div className="text-sm sm:text-[15px] leading-relaxed whitespace-pre-wrap break-words select-text aura-text">
+              <div
+                dir="auto"
+                className="text-sm sm:text-[15px] leading-relaxed whitespace-pre-wrap break-words select-text aura-text"
+              >
                 {resultText}
               </div>
             </div>
@@ -793,18 +899,18 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
                   {(() => {
                     const card = MODE_CARDS.find((c) => c.id === sourceChooserAction);
                     return card
-                      ? tSmartLens(card.titleKey, selectedLanguage)
+                      ? tSmartLens(card.titleKey, effectiveLensLang)
                       : resolvedTitle;
                   })()}
                 </h3>
                 <p className="text-xs sm:text-sm aura-text-muted">
-                  {tSmartLens("choose_source_title", selectedLanguage)}
+                  {tSmartLens("choose_source_title", effectiveLensLang)}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={closeSourceChooser}
-                aria-label={tSmartLens("cancel", selectedLanguage)}
+                aria-label={tSmartLens("cancel", effectiveLensLang)}
                 className="w-8 h-8 rounded-full aura-btn-secondary flex items-center justify-center shrink-0 hover:opacity-85 active:scale-95 transition-all"
               >
                 <X className="w-4 h-4" />
@@ -818,7 +924,7 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
                 className="w-full min-h-[50px] px-4 py-2.5 rounded-2xl aura-btn-primary font-semibold text-sm flex items-center justify-center gap-2.5 hover:brightness-110 active:scale-[0.98] transition-all"
               >
                 <Camera className="w-4.5 h-4.5 shrink-0" />
-                <span>{tSmartLens("take_photo", selectedLanguage)}</span>
+                <span>{tSmartLens("take_photo", effectiveLensLang)}</span>
               </button>
 
               <button
@@ -827,7 +933,7 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
                 className="w-full min-h-[50px] px-4 py-2.5 rounded-2xl aura-btn-secondary font-semibold text-sm flex items-center justify-center gap-2.5 hover:opacity-90 active:scale-[0.98] transition-all"
               >
                 <ImageIcon className="w-4.5 h-4.5 aura-accent-text shrink-0" />
-                <span>{tSmartLens("choose_gallery", selectedLanguage)}</span>
+                <span>{tSmartLens("choose_gallery", effectiveLensLang)}</span>
               </button>
 
               <button
@@ -835,7 +941,7 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
                 onClick={closeSourceChooser}
                 className="w-full h-10 rounded-2xl text-xs sm:text-sm font-semibold aura-text-muted hover:opacity-80 transition-opacity"
               >
-                {tSmartLens("cancel", selectedLanguage)}
+                {tSmartLens("cancel", effectiveLensLang)}
               </button>
             </div>
           </div>
