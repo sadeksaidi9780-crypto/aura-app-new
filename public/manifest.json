@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Aura AI - Your Smart Friend",
-  "short_name": "Aura Ai",
-  "description": "Futuristic multilingual AI companion with live voice chat, CV Builder, Kids ABC, Kids Fun & Animals, and a PIN-protected Secret Vault.",
+  "name": "AI Chat",
+  "short_name": "AI Chat",
+  "description": "Multilingual AI assistant with live voice chat, Smart Lens, TV Fixer, Recipe Chef, Floor Plan Designer, CV Builder, Smart Writer, and a PIN-protected Secret Vault.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
