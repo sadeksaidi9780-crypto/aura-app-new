@@ -167,7 +167,7 @@ export function loadAccessState(): AccessState {
   return {
     isUnlocked: true,
     singleUsesRemaining: 0,
-    unlockedTabs: ["cv", "writer", "animals", "vault"],
+    unlockedTabs: ["cv", "writer", "tv", "vault"],
     receipt,
   };
 }

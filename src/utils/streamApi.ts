@@ -49,7 +49,7 @@ export async function streamSsePost(
       }
       const directCleaned = cleanText(payload.text || "");
       if (!directCleaned.trim()) {
-        throw new Error("No response received from Aura AI. Please try again.");
+        throw new Error("No response received from AI Chat. Please try again.");
       }
       options.onToken(directCleaned, directCleaned);
       return directCleaned;
@@ -108,7 +108,7 @@ export async function streamSsePost(
 
     const finalCleaned = cleanText(accumulated);
     if (!finalCleaned.trim()) {
-      throw new Error("No response received from Aura AI. Please try again.");
+      throw new Error("No response received from AI Chat. Please try again.");
     }
 
     return finalCleaned;
