@@ -10,8 +10,10 @@ import {
 } from "../utils/theme";
 import { getThemeCopy } from "../utils/themeTranslations";
 import { LanguagePickerModal } from "./LanguagePickerModal";
-import { AuraLogo } from "./AuraLogo";
 import { PWAInstallButton } from "./PWAInstallButton";
+import { getFloorPlanCopy } from "../utils/floorPlanTranslations";
+import { getRecipeChefCopy } from "../utils/recipeChefTranslations";
+import { getTvFixerCopy } from "../utils/tvFixerTranslations";
 
 interface TopBarProps {
   activeTab: AppTab;
@@ -43,6 +45,13 @@ export const TopBar: React.FC<TopBarProps> = ({
   const t = getTranslations(selectedLanguage);
   const themeCopy = getThemeCopy(selectedLanguage);
   const currentLang = findLanguageOption(selectedLanguage);
+  const shortLangCode =
+    !currentLang || currentLang.id === "auto"
+      ? "AUTO"
+      : (currentLang.bcp47 || currentLang.id).slice(0, 2).toUpperCase();
+  const fpCopy = getFloorPlanCopy(selectedLanguage);
+  const chefCopy = getRecipeChefCopy(selectedLanguage);
+  const tvCopy = getTvFixerCopy(selectedLanguage);
 
   useEffect(() => {
     if (!isColorPickerOpen) return;
@@ -62,25 +71,18 @@ export const TopBar: React.FC<TopBarProps> = ({
     { id: "chat", label: t.tabs.chat },
     { id: "cv", label: t.tabs.cv },
     { id: "writer", label: t.tabs.writer },
-    { id: "animals", label: t.tabs.animals },
+    { id: "floorplan", label: fpCopy.tabLabel },
+    { id: "chef", label: chefCopy.tabLabel },
+    { id: "tv", label: tvCopy.tabLabel },
     { id: "vault", label: t.tabs.vault },
   ];
 
   return (
     <>
       <div ref={headerWrapperRef} className="sticky top-0 z-30">
-        <header className="h-14 aura-header-bar transition-colors duration-200">
-          <div className="max-w-6xl mx-auto h-full px-2 sm:px-6 flex items-center justify-between gap-1 sm:gap-3">
-            <button
-              type="button"
-              onClick={() => onSelectTab("chat")}
-              className="flex items-center gap-1.5 sm:gap-2 text-sm sm:text-lg font-semibold tracking-tight aura-text font-display whitespace-nowrap shrink-0 hover:opacity-85 transition-opacity select-none"
-            >
-              <AuraLogo className="w-6 h-6 sm:w-7 sm:h-7 shrink-0" />
-              <span>{t.brand}</span>
-            </button>
-
-            <nav className="hidden md:flex items-center gap-2.5 lg:gap-5 text-xs lg:text-sm font-medium">
+        <header className="h-14 aura-header-bar transition-colors duration-200 overflow-hidden">
+          <div className="max-w-6xl mx-auto h-full px-3 sm:px-6 flex items-center justify-between gap-[10px] sm:gap-3 overflow-hidden">
+            <nav className="hidden md:flex items-center gap-2.5 lg:gap-5 text-xs lg:text-sm font-medium shrink-0">
               {navItems.map((item) => {
                 const isActive = activeTab === item.id;
                 return (
@@ -100,24 +102,26 @@ export const TopBar: React.FC<TopBarProps> = ({
               })}
             </nav>
 
-            <button
-              type="button"
-              onClick={onOpenSmartLens}
-              aria-label={t.topBar.smartLensLabel}
-              aria-pressed={isSmartLensOpen}
-              title={t.topBar.smartLensLabel}
-              className={`h-8 sm:h-9 px-2 sm:px-3 rounded-full text-[11px] sm:text-sm font-semibold flex items-center gap-1 sm:gap-1.5 transition-all whitespace-nowrap shrink-0 max-w-[114px] sm:max-w-none ${
-                isSmartLensOpen
-                  ? "aura-btn-primary border border-transparent"
-                  : "aura-btn-secondary hover:opacity-90"
-              }`}
-            >
-              <Scan className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
-              <span className="truncate">{t.topBar.smartLensLabel}</span>
-            </button>
+            <div className="w-full md:w-auto flex items-center justify-between gap-[10px] sm:gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={onOpenSmartLens}
+                aria-label={t.topBar.smartLensLabel}
+                aria-pressed={isSmartLensOpen}
+                title={t.topBar.smartLensLabel}
+                className={`h-8 sm:h-9 px-2 min-[390px]:px-2.5 sm:px-3.5 rounded-full text-[9.5px] min-[390px]:text-[11px] sm:text-sm font-semibold flex items-center justify-center gap-1 sm:gap-1.5 transition-all whitespace-nowrap shrink-0 ${
+                  isSmartLensOpen
+                    ? "aura-btn-primary border border-transparent"
+                    : "aura-btn-secondary hover:opacity-90"
+                }`}
+              >
+                <Scan className="w-3.5 h-3.5 shrink-0" />
+                <span>{t.topBar.smartLensLabel}</span>
+              </button>
 
-            <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-              <PWAInstallButton selectedLanguage={selectedLanguage} />
+              <div className="hidden sm:flex items-center shrink-0">
+                <PWAInstallButton selectedLanguage={selectedLanguage} />
+              </div>
 
               <button
                 type="button"
@@ -125,18 +129,18 @@ export const TopBar: React.FC<TopBarProps> = ({
                 aria-label={t.topBar.chatColorsLabel}
                 aria-expanded={isColorPickerOpen}
                 title={t.topBar.fullScreenThemeTitle}
-                className={`h-8 sm:h-9 px-2 sm:px-3 rounded-full text-[11px] sm:text-sm font-semibold flex items-center gap-1 sm:gap-1.5 transition-all whitespace-nowrap shrink-0 max-w-[114px] sm:max-w-none ${
+                className={`h-8 sm:h-9 px-2 min-[390px]:px-2.5 sm:px-3.5 rounded-full text-[9.5px] min-[390px]:text-[11px] sm:text-sm font-semibold flex items-center justify-center gap-1 sm:gap-1.5 transition-all whitespace-nowrap shrink-0 ${
                   isColorPickerOpen
                     ? "aura-btn-primary border border-transparent"
                     : "aura-btn-secondary hover:opacity-90"
                 }`}
               >
-                <Palette className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
-                <span className="truncate">{t.topBar.chatColorsLabel}</span>
+                <Palette className="w-3.5 h-3.5 shrink-0" />
+                <span>{t.topBar.chatColorsLabel}</span>
                 {isColorPickerOpen ? (
-                  <ChevronUp className="w-2.5 h-2.5 sm:w-3 sm:h-3 shrink-0" />
+                  <ChevronUp className="hidden sm:block w-3 h-3 shrink-0" />
                 ) : (
-                  <ChevronDown className="w-2.5 h-2.5 sm:w-3 sm:h-3 shrink-0" />
+                  <ChevronDown className="hidden sm:block w-3 h-3 shrink-0" />
                 )}
               </button>
 
@@ -144,12 +148,12 @@ export const TopBar: React.FC<TopBarProps> = ({
                 type="button"
                 onClick={() => setIsLangModalOpen(true)}
                 aria-label={t.topBar.languageLabel}
-                title="جميع لغات العالم"
-                className="h-8 sm:h-9 px-2 sm:px-3 rounded-full aura-input text-[11px] sm:text-sm font-medium flex items-center gap-1 sm:gap-1.5 hover:opacity-90 transition-opacity whitespace-nowrap shrink-0 max-w-[82px] sm:max-w-[180px]"
+                title={currentLang.nativeLabel}
+                className="h-8 sm:h-9 px-2 min-[390px]:px-2.5 sm:px-3 rounded-full aura-input text-[9.5px] min-[390px]:text-[11px] sm:text-sm font-semibold flex items-center justify-center gap-1 hover:opacity-90 transition-opacity whitespace-nowrap shrink-0"
               >
                 <Globe className="w-3.5 h-3.5 sm:w-4 sm:h-4 aura-accent-text shrink-0" />
-                <span className="truncate">{currentLang.nativeLabel}</span>
-                <ChevronDown className="w-3 h-3 sm:w-3.5 sm:h-3.5 aura-text-muted shrink-0" />
+                <span className="tabular-nums">{shortLangCode}</span>
+                <ChevronDown className="hidden sm:block w-3 h-3 aura-text-muted shrink-0" />
               </button>
             </div>
           </div>

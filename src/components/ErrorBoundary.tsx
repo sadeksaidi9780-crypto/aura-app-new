@@ -22,7 +22,7 @@ export class ErrorBoundary extends React.Component<
   }
 
   override componentDidCatch(error: Error) {
-    console.error("Aura AI render error caught by ErrorBoundary:", error);
+    console.error("AI Chat render error caught by ErrorBoundary:", error);
   }
 
   handleRecover = async () => {
@@ -71,7 +71,7 @@ export class ErrorBoundary extends React.Component<
           }}
         >
           <h1 style={{ fontSize: "20px", fontWeight: 700, margin: "0 0 8px" }}>
-            Aura AI Recovery
+            AI Chat Recovery
           </h1>
           <p
             style={{
@@ -97,7 +97,7 @@ export class ErrorBoundary extends React.Component<
               cursor: "pointer",
             }}
           >
-            Reload Aura AI
+            Reload AI Chat
           </button>
         </div>
       </div>

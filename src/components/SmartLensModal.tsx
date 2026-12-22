@@ -3,26 +3,34 @@ import {
   Camera,
   Check,
   Copy,
-  FileText,
-  Flame,
-  GraduationCap,
   Image as ImageIcon,
   Scan,
-  Sparkles,
   X,
 } from "lucide-react";
+import {
+  SmartLensTranslationKey,
+  resolveShortLangCode,
+  tSmartLens,
+} from "../utils/smartLensTranslations";
 
-type SmartLensAction = "explain" | "solve" | "extract" | "nutrition";
+export type SmartLensAction =
+  | "medical"
+  | "study"
+  | "nutrition"
+  | "mechanic"
+  | "tech";
 
 const SNAP_ACTIVE_KEY = "snap_active";
 const SNAP_IMAGE_KEY = "snap_image";
 const SNAP_ACTION_KEY = "snap_action";
 const SNAP_RESULT_KEY = "snap_result";
+const SNAP_AUTO_RUN_KEY = "snap_auto_run";
 
 interface SmartLensModalProps {
   isOpen: boolean;
   onClose: () => void;
   titleLabel?: string;
+  selectedLanguage?: string;
 }
 
 interface CompressedImage {
@@ -31,16 +39,55 @@ interface CompressedImage {
   mimeType: string;
 }
 
-const ACTION_OPTIONS: Array<{
+const MODE_CARDS: Array<{
   id: SmartLensAction;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
+  titleKey: SmartLensTranslationKey;
+  descKey: SmartLensTranslationKey;
+  hasNewBadge?: boolean;
 }> = [
-  { id: "explain", label: "اشرح لي ما في الصورة", icon: Sparkles },
-  { id: "solve", label: "حل التمرين / السؤال", icon: GraduationCap },
-  { id: "extract", label: "استخرج النص", icon: FileText },
-  { id: "nutrition", label: "فحص الأكل والسعرات", icon: Flame },
+  {
+    id: "medical",
+    titleKey: "mode_medical",
+    descKey: "mode_medical_desc",
+    hasNewBadge: true,
+  },
+  {
+    id: "study",
+    titleKey: "mode_study",
+    descKey: "mode_study_desc",
+  },
+  {
+    id: "nutrition",
+    titleKey: "mode_food",
+    descKey: "mode_food_desc",
+  },
+  {
+    id: "mechanic",
+    titleKey: "mode_mechanic",
+    descKey: "mode_mechanic_desc",
+  },
+  {
+    id: "tech",
+    titleKey: "mode_tech",
+    descKey: "mode_tech_desc",
+  },
 ];
+
+function normalizeRestoredAction(value: string | null): SmartLensAction | null {
+  if (value === "medical") return "medical";
+  if (value === "nutrition") return "nutrition";
+  if (value === "mechanic") return "mechanic";
+  if (value === "tech") return "tech";
+  if (
+    value === "study" ||
+    value === "explain" ||
+    value === "solve" ||
+    value === "extract"
+  ) {
+    return "study";
+  }
+  return null;
+}
 
 function dataUrlToCompressedImage(dataUrl: string): CompressedImage | null {
   if (!dataUrl || !dataUrl.startsWith("data:image/")) return null;
@@ -53,22 +100,34 @@ function dataUrlToCompressedImage(dataUrl: string): CompressedImage | null {
   return { dataUrl, base64, mimeType };
 }
 
-function saveSnapToSession(dataUrl: string): void {
+function saveSnapToSession(
+  dataUrl: string,
+  pendingAction: SmartLensAction | null = null
+): void {
   try {
     window.sessionStorage.setItem(SNAP_IMAGE_KEY, dataUrl);
     window.sessionStorage.setItem(SNAP_ACTIVE_KEY, "true");
-    window.sessionStorage.removeItem(SNAP_ACTION_KEY);
     window.sessionStorage.removeItem(SNAP_RESULT_KEY);
+    window.sessionStorage.removeItem(SNAP_AUTO_RUN_KEY);
+    if (pendingAction) {
+      window.sessionStorage.setItem(SNAP_ACTION_KEY, pendingAction);
+    } else {
+      window.sessionStorage.removeItem(SNAP_ACTION_KEY);
+    }
   } catch {
     // Fallback if image exceeded browser sessionStorage budget
   }
 }
 
-async function compressImageMax800(file: File): Promise<CompressedImage> {
+async function compressImageMax800(
+  file: File,
+  readErrorLabel: string,
+  previewErrorLabel: string
+): Promise<CompressedImage> {
   const rawDataUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ""));
-    reader.onerror = () => reject(new Error("تعذّر قراءة الصورة."));
+    reader.onerror = () => reject(new Error(readErrorLabel));
     reader.readAsDataURL(file);
   });
 
@@ -104,9 +163,9 @@ async function compressImageMax800(file: File): Promise<CompressedImage> {
       ctx.imageSmoothingQuality = "high";
       ctx.drawImage(img, 0, 0, width, height);
 
-      let outDataUrl = canvas.toDataURL("image/jpeg", 0.78);
+      let outDataUrl = canvas.toDataURL("image/jpeg", 0.88);
       if (outDataUrl.length > 2_400_000) {
-        outDataUrl = canvas.toDataURL("image/jpeg", 0.6);
+        outDataUrl = canvas.toDataURL("image/jpeg", 0.7);
       }
       const base64 = outDataUrl.split(",")[1] || "";
       resolve({
@@ -115,7 +174,7 @@ async function compressImageMax800(file: File): Promise<CompressedImage> {
         mimeType: "image/jpeg",
       });
     };
-    img.onerror = () => reject(new Error("تعذّر تحميل معاينة الصورة."));
+    img.onerror = () => reject(new Error(previewErrorLabel));
     img.src = rawDataUrl;
   });
 
@@ -125,8 +184,13 @@ async function compressImageMax800(file: File): Promise<CompressedImage> {
 export const SmartLensModal: React.FC<SmartLensModalProps> = ({
   isOpen,
   onClose,
-  titleLabel = "صوّر وافهم",
+  titleLabel,
+  selectedLanguage = "auto",
 }) => {
+  const shortLang = resolveShortLangCode(selectedLanguage);
+  const isRtl = ["ar", "ur", "fa", "he", "ps", "ku"].includes(shortLang);
+  const resolvedTitle = titleLabel || tSmartLens("title", selectedLanguage);
+
   const [image, setImage] = useState<CompressedImage | null>(() => {
     try {
       const active = window.sessionStorage.getItem(SNAP_ACTIVE_KEY) === "true";
@@ -138,14 +202,10 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
   });
   const [activeAction, setActiveAction] = useState<SmartLensAction | null>(() => {
     try {
-      const act = window.sessionStorage.getItem(SNAP_ACTION_KEY);
-      if (act === "explain" || act === "solve" || act === "extract" || act === "nutrition") {
-        return act;
-      }
+      return normalizeRestoredAction(window.sessionStorage.getItem(SNAP_ACTION_KEY));
     } catch {
-      // ignore
+      return null;
     }
-    return null;
   });
   const [resultText, setResultText] = useState<string>(() => {
     try {
@@ -157,11 +217,18 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [sourceChooserAction, setSourceChooserAction] =
+    useState<SmartLensAction | null>(null);
 
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const resultCardRef = useRef<HTMLDivElement | null>(null);
+  const pendingAutoRunActionRef = useRef<SmartLensAction | null>(null);
+  const autoRunTriggeredRef = useRef(false);
+  const runSmartLensActionRef = useRef<
+    (action: SmartLensAction, imageOverride?: CompressedImage) => Promise<void>
+  >(async () => {});
 
   const restoreFromSessionStorage = useCallback(() => {
     try {
@@ -174,19 +241,31 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
         setImage((prev) => (prev?.dataUrl === restored.dataUrl ? prev : restored));
       }
 
-      const savedAction = window.sessionStorage.getItem(SNAP_ACTION_KEY);
-      if (
-        savedAction === "explain" ||
-        savedAction === "solve" ||
-        savedAction === "extract" ||
-        savedAction === "nutrition"
-      ) {
+      const savedAction = normalizeRestoredAction(
+        window.sessionStorage.getItem(SNAP_ACTION_KEY)
+      );
+      if (savedAction) {
         setActiveAction((prev) => prev || savedAction);
       }
 
       const savedResult = window.sessionStorage.getItem(SNAP_RESULT_KEY) || "";
       if (savedResult) {
         setResultText((prev) => prev || savedResult);
+      }
+
+      const shouldAutoRun =
+        window.sessionStorage.getItem(SNAP_AUTO_RUN_KEY) === "true";
+      if (
+        restored &&
+        savedAction &&
+        shouldAutoRun &&
+        !savedResult &&
+        !autoRunTriggeredRef.current
+      ) {
+        autoRunTriggeredRef.current = true;
+        window.sessionStorage.removeItem(SNAP_AUTO_RUN_KEY);
+        pendingAutoRunActionRef.current = null;
+        void runSmartLensActionRef.current(savedAction, restored);
       }
     } catch {
       // ignore storage errors
@@ -208,70 +287,19 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
     };
   }, [isOpen, restoreFromSessionStorage]);
 
-  if (!isOpen) return null;
-
-  const handleFilePicked = async (file: File | undefined) => {
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      setErrorMsg("يرجى اختيار ملف صورة صالح (JPG, PNG, WebP).");
-      return;
-    }
-
-    setErrorMsg(null);
-    setResultText("");
-    setActiveAction(null);
-    setCopied(false);
-
-    try {
-      const compressed = await compressImageMax800(file);
-      saveSnapToSession(compressed.dataUrl);
-      setImage(compressed);
-    } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : "تعذّر تجهيز الصورة للتحليل."
-      );
-    }
-  };
-
-  const handleExplicitClose = () => {
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-      abortControllerRef.current = null;
-    }
-    try {
-      window.sessionStorage.removeItem(SNAP_ACTIVE_KEY);
-      window.sessionStorage.removeItem(SNAP_IMAGE_KEY);
-      window.sessionStorage.removeItem(SNAP_ACTION_KEY);
-      window.sessionStorage.removeItem(SNAP_RESULT_KEY);
-    } catch {
-      // ignore
-    }
-    setImage(null);
-    setActiveAction(null);
-    setResultText("");
-    setErrorMsg(null);
-    setIsAnalyzing(false);
-    setCopied(false);
-    onClose();
-  };
-
-  const triggerNativePicker = (ref: React.RefObject<HTMLInputElement | null>) => {
-    try {
-      window.sessionStorage.setItem(SNAP_ACTIVE_KEY, "true");
-    } catch {
-      // ignore
-    }
-    ref.current?.click();
-  };
-
-  const runSmartLensAction = async (action: SmartLensAction) => {
-    if (!image || isAnalyzing) return;
+  const runSmartLensAction = async (
+    action: SmartLensAction,
+    imageOverride?: CompressedImage
+  ) => {
+    const targetImage = imageOverride ?? image;
+    if (!targetImage || isAnalyzing) return;
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
     }
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
+    setSourceChooserAction(null);
     setActiveAction(action);
     setIsAnalyzing(true);
     setErrorMsg(null);
@@ -279,20 +307,27 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
     setCopied(false);
 
     try {
+      window.sessionStorage.removeItem(SNAP_AUTO_RUN_KEY);
+    } catch {
+      // ignore
+    }
+
+    try {
       const response = await fetch("/api/smart-lens", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          imageBase64: image.base64,
-          mimeType: image.mimeType,
+          imageBase64: targetImage.base64,
+          mimeType: targetImage.mimeType,
           action,
+          targetLanguage: shortLang,
         }),
         signal: controller.signal,
       });
 
       const data = (await response.json()) as { text?: string; error?: string };
       if (!response.ok) {
-        throw new Error(data.error || "تعذّر تحليل الصورة حالياً.");
+        throw new Error(data.error || tSmartLens("analyze_error", selectedLanguage));
       }
       const cleanOutput = String(data.text || "").trim();
       setResultText(cleanOutput);
@@ -308,13 +343,157 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
     } catch (err) {
       if (err instanceof Error && err.name === "AbortError") return;
       setErrorMsg(
-        err instanceof Error ? err.message : "حدث خطأ أثناء معالجة الصورة."
+        err instanceof Error
+          ? err.message
+          : tSmartLens("process_error", selectedLanguage)
       );
     } finally {
       if (abortControllerRef.current === controller) {
         abortControllerRef.current = null;
       }
       setIsAnalyzing(false);
+    }
+  };
+
+  runSmartLensActionRef.current = runSmartLensAction;
+
+  if (!isOpen) return null;
+
+  const handleFilePicked = async (file: File | undefined) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setErrorMsg(tSmartLens("invalid_image_error", selectedLanguage));
+      return;
+    }
+
+    let pendingAction = pendingAutoRunActionRef.current;
+    if (!pendingAction) {
+      try {
+        if (window.sessionStorage.getItem(SNAP_AUTO_RUN_KEY) === "true") {
+          pendingAction = normalizeRestoredAction(
+            window.sessionStorage.getItem(SNAP_ACTION_KEY)
+          );
+        }
+      } catch {
+        // ignore
+      }
+    }
+
+    pendingAutoRunActionRef.current = null;
+    setSourceChooserAction(null);
+    setErrorMsg(null);
+    setResultText("");
+    setActiveAction(pendingAction);
+    setCopied(false);
+
+    try {
+      const compressed = await compressImageMax800(
+        file,
+        tSmartLens("process_error", selectedLanguage),
+        tSmartLens("process_error", selectedLanguage)
+      );
+      saveSnapToSession(compressed.dataUrl, pendingAction);
+      setImage(compressed);
+      if (pendingAction) {
+        autoRunTriggeredRef.current = true;
+        void runSmartLensAction(pendingAction, compressed);
+      }
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : tSmartLens("process_error", selectedLanguage)
+      );
+    }
+  };
+
+  const handleExplicitClose = () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    try {
+      window.sessionStorage.removeItem(SNAP_ACTIVE_KEY);
+      window.sessionStorage.removeItem(SNAP_IMAGE_KEY);
+      window.sessionStorage.removeItem(SNAP_ACTION_KEY);
+      window.sessionStorage.removeItem(SNAP_RESULT_KEY);
+      window.sessionStorage.removeItem(SNAP_AUTO_RUN_KEY);
+    } catch {
+      // ignore
+    }
+    pendingAutoRunActionRef.current = null;
+    autoRunTriggeredRef.current = false;
+    setSourceChooserAction(null);
+    setImage(null);
+    setActiveAction(null);
+    setResultText("");
+    setErrorMsg(null);
+    setIsAnalyzing(false);
+    setCopied(false);
+    onClose();
+  };
+
+  const triggerNativePicker = (
+    ref: React.RefObject<HTMLInputElement | null>,
+    preservePendingAutoRun = false
+  ) => {
+    try {
+      window.sessionStorage.setItem(SNAP_ACTIVE_KEY, "true");
+      if (!preservePendingAutoRun) {
+        pendingAutoRunActionRef.current = null;
+        autoRunTriggeredRef.current = false;
+        window.sessionStorage.removeItem(SNAP_AUTO_RUN_KEY);
+        if (!image) {
+          window.sessionStorage.removeItem(SNAP_ACTION_KEY);
+          setActiveAction(null);
+        }
+      } else if (sourceChooserAction) {
+        pendingAutoRunActionRef.current = sourceChooserAction;
+        autoRunTriggeredRef.current = false;
+        window.sessionStorage.setItem(SNAP_ACTION_KEY, sourceChooserAction);
+        window.sessionStorage.setItem(SNAP_AUTO_RUN_KEY, "true");
+        setSourceChooserAction(null);
+      }
+    } catch {
+      // ignore
+    }
+    ref.current?.click();
+  };
+
+  const handleModeCardClick = (action: SmartLensAction) => {
+    if (isAnalyzing) return;
+    if (image) {
+      void runSmartLensAction(action);
+      return;
+    }
+    pendingAutoRunActionRef.current = action;
+    autoRunTriggeredRef.current = false;
+    setErrorMsg(null);
+    setActiveAction(action);
+    setSourceChooserAction(action);
+    try {
+      window.sessionStorage.setItem(SNAP_ACTIVE_KEY, "true");
+      window.sessionStorage.setItem(SNAP_ACTION_KEY, action);
+      window.sessionStorage.setItem(SNAP_AUTO_RUN_KEY, "true");
+    } catch {
+      // ignore
+    }
+  };
+
+  const closeSourceChooser = () => {
+    setSourceChooserAction(null);
+    pendingAutoRunActionRef.current = null;
+    autoRunTriggeredRef.current = false;
+    if (!image) {
+      setActiveAction(null);
+    }
+    try {
+      window.sessionStorage.removeItem(SNAP_AUTO_RUN_KEY);
+      if (!image) {
+        window.sessionStorage.removeItem(SNAP_ACTION_KEY);
+      }
+    } catch {
+      // ignore
     }
   };
 
@@ -331,11 +510,13 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
     }
   };
 
+  const activeModeCard = MODE_CARDS.find((c) => c.id === activeAction);
+
   return (
     <div
-      dir="rtl"
+      dir={isRtl ? "rtl" : "ltr"}
       role="region"
-      aria-label={titleLabel}
+      aria-label={resolvedTitle}
       style={{
         backgroundColor: "var(--aura-bg)",
         color: "var(--aura-text)",
@@ -350,9 +531,10 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
         capture="environment"
         className="hidden"
         onChange={(e) => {
-          const picked = e.target.files?.[0];
+          const inputEl = e.currentTarget;
+          const picked = inputEl.files?.[0];
           void handleFilePicked(picked).finally(() => {
-            e.target.value = "";
+            inputEl.value = "";
           });
         }}
       />
@@ -362,9 +544,10 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
         accept="image/*"
         className="hidden"
         onChange={(e) => {
-          const picked = e.target.files?.[0];
+          const inputEl = e.currentTarget;
+          const picked = inputEl.files?.[0];
           void handleFilePicked(picked).finally(() => {
-            e.target.value = "";
+            inputEl.value = "";
           });
         }}
       />
@@ -378,10 +561,10 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
             </div>
             <div className="min-w-0">
               <h2 className="text-base font-bold leading-tight truncate">
-                {titleLabel}
+                {resolvedTitle}
               </h2>
               <p className="text-[11px] aura-text-muted truncate">
-                عدسة أورا الذكية لتحليل الصور والتمارين والنصوص فوراً
+                {tSmartLens("subtitle", selectedLanguage)}
               </p>
             </div>
           </div>
@@ -389,8 +572,8 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
           <button
             type="button"
             onClick={handleExplicitClose}
-            aria-label="إغلاق"
-            title="إغلاق"
+            aria-label={tSmartLens("close_aria", selectedLanguage)}
+            title={tSmartLens("close_aria", selectedLanguage)}
             className="w-10 h-10 rounded-full aura-btn-secondary flex items-center justify-center hover:opacity-85 active:scale-95 transition-all shrink-0"
           >
             <X className="w-5 h-5" />
@@ -406,21 +589,21 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
             <button
               type="button"
               disabled={isAnalyzing}
-              onClick={() => triggerNativePicker(cameraInputRef)}
+              onClick={() => triggerNativePicker(cameraInputRef, false)}
               className="min-h-[52px] px-3 py-2.5 rounded-2xl aura-btn-primary font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 hover:brightness-110 active:scale-[0.98] transition-all disabled:opacity-60"
             >
               <Camera className="w-4.5 h-4.5 shrink-0" />
-              <span>التقط صورة بالكاميرا</span>
+              <span>{tSmartLens("take_photo", selectedLanguage)}</span>
             </button>
 
             <button
               type="button"
               disabled={isAnalyzing}
-              onClick={() => triggerNativePicker(galleryInputRef)}
+              onClick={() => triggerNativePicker(galleryInputRef, false)}
               className="min-h-[52px] px-3 py-2.5 rounded-2xl aura-btn-secondary font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 hover:opacity-90 active:scale-[0.98] transition-all disabled:opacity-60"
             >
               <ImageIcon className="w-4.5 h-4.5 aura-accent-text shrink-0" />
-              <span>اختر من المعرض</span>
+              <span>{tSmartLens("choose_gallery", selectedLanguage)}</span>
             </button>
           </div>
 
@@ -431,66 +614,87 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
                 backgroundColor: "var(--aura-surface)",
                 borderColor: "var(--aura-border)",
               }}
-              className="rounded-3xl border p-6 sm:p-8 text-center space-y-2.5"
+              className="rounded-3xl border p-5 sm:p-6 text-center space-y-2"
             >
-              <div className="w-14 h-14 mx-auto rounded-2xl aura-accent-pill flex items-center justify-center">
-                <Scan className="w-7 h-7" />
+              <div className="w-12 h-12 mx-auto rounded-2xl aura-accent-pill flex items-center justify-center">
+                <Scan className="w-6 h-6" />
               </div>
               <h3 className="text-sm sm:text-base font-bold">
-                التقط صورة أو اخترها من المعرض للبدء
+                {tSmartLens("empty_title", selectedLanguage)}
               </h3>
               <p className="text-xs sm:text-sm aura-text-muted max-w-md mx-auto leading-relaxed">
-                بمجرد اختيار الصورة ستبقى محفوظة أمامك تلقائياً لتشرحها أو تحل التمارين أو تستخرج النص أو تحسب السعرات بلمسة واحدة.
+                {tSmartLens("empty_desc", selectedLanguage)}
               </p>
             </div>
           )}
 
-          {/* Image Preview + 4 Instant One-Tap Action Chips */}
+          {/* Image Preview */}
           {image && (
-            <div className="space-y-3.5">
-              <div
-                style={{
-                  backgroundColor: "var(--aura-surface)",
-                  borderColor: "var(--aura-border)",
-                }}
-                className="rounded-3xl border overflow-hidden flex items-center justify-center p-2.5"
-              >
-                <img
-                  src={image.dataUrl}
-                  alt="معاينة الصورة"
-                  className="max-h-64 sm:max-h-80 w-auto max-w-full rounded-2xl object-contain"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <p className="text-xs font-semibold aura-text-muted">
-                  اختر إجراءً فورياً بلمسة واحدة:
-                </p>
-                <div className="grid grid-cols-2 gap-2.5">
-                  {ACTION_OPTIONS.map((chip) => {
-                    const Icon = chip.icon;
-                    const isActive = activeAction === chip.id;
-                    return (
-                      <button
-                        key={chip.id}
-                        type="button"
-                        disabled={isAnalyzing}
-                        onClick={() => void runSmartLensAction(chip.id)}
-                        className={`min-h-[48px] px-3 py-2.5 rounded-2xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] disabled:opacity-60 text-center ${
-                          isActive
-                            ? "aura-btn-primary border border-transparent"
-                            : "aura-btn-secondary hover:opacity-90"
-                        }`}
-                      >
-                        <Icon className="w-4 h-4 shrink-0" />
-                        <span className="leading-snug">{chip.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+            <div className="w-full rounded-xl overflow-hidden flex items-center justify-center">
+              <img
+                src={image.dataUrl}
+                alt={tSmartLens("preview_alt", selectedLanguage)}
+                className="w-full max-h-72 sm:max-h-80 object-contain rounded-xl block"
+              />
             </div>
           )}
+
+          {/* 3 Interactive Mode Cards (visible immediately on initial screen & after capture) */}
+          <div className="space-y-2">
+            <p className="text-xs font-semibold aura-text-muted">
+              {tSmartLens("choose_action", selectedLanguage)}
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              {MODE_CARDS.map((card) => {
+                const isActive = activeAction === card.id;
+                return (
+                  <button
+                    key={card.id}
+                    type="button"
+                    disabled={isAnalyzing}
+                    onClick={() => handleModeCardClick(card.id)}
+                    style={
+                      isActive
+                        ? undefined
+                        : {
+                            backgroundColor: "var(--aura-surface)",
+                            borderColor: "var(--aura-border)",
+                          }
+                    }
+                    className={`rounded-2xl border p-3.5 text-start flex flex-col gap-1 transition-all active:scale-[0.98] disabled:opacity-60 ${
+                      isActive
+                        ? "aura-btn-primary border-transparent shadow-md"
+                        : "hover:border-[var(--aura-border-accent)]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 w-full">
+                      <span className="text-xs sm:text-sm font-bold leading-snug">
+                        {tSmartLens(card.titleKey, selectedLanguage)}
+                      </span>
+                      {card.hasNewBadge && (
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                            isActive
+                              ? "bg-white/20 text-current"
+                              : "aura-accent-pill"
+                          }`}
+                        >
+                          {tSmartLens("badge_new", selectedLanguage)}
+                        </span>
+                      )}
+                    </div>
+                    <span
+                      className={`text-[11px] sm:text-xs leading-relaxed ${
+                        isActive ? "opacity-90" : "aura-text-muted"
+                      }`}
+                    >
+                      {tSmartLens(card.descKey, selectedLanguage)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
           {/* Loading Feedback */}
           {isAnalyzing && (
@@ -513,7 +717,7 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
                 />
               </span>
               <span className="text-xs sm:text-sm font-semibold">
-                جاري التحليل الفوري بالذكاء الاصطناعي...
+                {tSmartLens("analyzing", selectedLanguage)}
               </span>
             </div>
           )}
@@ -525,7 +729,7 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
             </div>
           )}
 
-          {/* Formatted Arabic Result + One-Tap Copy Button */}
+          {/* Formatted Result + One-Tap Copy Button */}
           {resultText && !isAnalyzing && (
             <div
               ref={resultCardRef}
@@ -537,7 +741,9 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
             >
               <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--aura-border)]">
                 <span className="text-xs sm:text-sm font-bold aura-accent-text">
-                  {ACTION_OPTIONS.find((a) => a.id === activeAction)?.label || "النتيجة"}
+                  {activeModeCard
+                    ? tSmartLens(activeModeCard.titleKey, selectedLanguage)
+                    : tSmartLens("result_fallback", selectedLanguage)}
                 </span>
                 <button
                   type="button"
@@ -547,12 +753,12 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
                   {copied ? (
                     <>
                       <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                      <span>تم النسخ</span>
+                      <span>{tSmartLens("copied", selectedLanguage)}</span>
                     </>
                   ) : (
                     <>
                       <Copy className="w-3.5 h-3.5 shrink-0" />
-                      <span>نسخ الإجابة</span>
+                      <span>{tSmartLens("copy_answer", selectedLanguage)}</span>
                     </>
                   )}
                 </button>
@@ -564,6 +770,77 @@ export const SmartLensModal: React.FC<SmartLensModalProps> = ({
           )}
         </div>
       </div>
+
+      {/* Image Source Picker Modal when Mode Card is tapped before Uploading */}
+      {sourceChooserAction && !image && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={closeSourceChooser}
+          className="fixed inset-0 z-[80] bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-3 sm:p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              backgroundColor: "var(--aura-surface)",
+              borderColor: "var(--aura-border)",
+            }}
+            className="w-full max-w-sm rounded-3xl border p-5 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-1 min-w-0">
+                <h3 className="text-sm sm:text-base font-bold leading-snug">
+                  {(() => {
+                    const card = MODE_CARDS.find((c) => c.id === sourceChooserAction);
+                    return card
+                      ? tSmartLens(card.titleKey, selectedLanguage)
+                      : resolvedTitle;
+                  })()}
+                </h3>
+                <p className="text-xs sm:text-sm aura-text-muted">
+                  {tSmartLens("choose_source_title", selectedLanguage)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeSourceChooser}
+                aria-label={tSmartLens("cancel", selectedLanguage)}
+                className="w-8 h-8 rounded-full aura-btn-secondary flex items-center justify-center shrink-0 hover:opacity-85 active:scale-95 transition-all"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2.5">
+              <button
+                type="button"
+                onClick={() => triggerNativePicker(cameraInputRef, true)}
+                className="w-full min-h-[50px] px-4 py-2.5 rounded-2xl aura-btn-primary font-semibold text-sm flex items-center justify-center gap-2.5 hover:brightness-110 active:scale-[0.98] transition-all"
+              >
+                <Camera className="w-4.5 h-4.5 shrink-0" />
+                <span>{tSmartLens("take_photo", selectedLanguage)}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => triggerNativePicker(galleryInputRef, true)}
+                className="w-full min-h-[50px] px-4 py-2.5 rounded-2xl aura-btn-secondary font-semibold text-sm flex items-center justify-center gap-2.5 hover:opacity-90 active:scale-[0.98] transition-all"
+              >
+                <ImageIcon className="w-4.5 h-4.5 aura-accent-text shrink-0" />
+                <span>{tSmartLens("choose_gallery", selectedLanguage)}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={closeSourceChooser}
+                className="w-full h-10 rounded-2xl text-xs sm:text-sm font-semibold aura-text-muted hover:opacity-80 transition-opacity"
+              >
+                {tSmartLens("cancel", selectedLanguage)}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

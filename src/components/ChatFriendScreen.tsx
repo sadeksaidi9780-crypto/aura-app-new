@@ -469,7 +469,6 @@ export const ChatFriendScreen: React.FC<ChatFriendScreenProps> = ({
 
   const [input, setInput] = useState("");
   const [isSending, setIsSending] = useState(false);
-  const [showTypingDots, setShowTypingDots] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -979,7 +978,7 @@ export const ChatFriendScreen: React.FC<ChatFriendScreenProps> = ({
       for (let i = 0; i < olderSlice.length; i++) {
         const m = olderSlice[i];
         const { dateLabel } = resolveMessageDates(m);
-        const speaker = m.role === "user" ? "المستخدم" : "أورا";
+        const speaker = m.role === "user" ? "المستخدم" : "AI Chat";
         const attTag = m.attachment ? ` [ملف: ${m.attachment.name}]` : "";
         const snippet = m.text.replace(/\s+/g, " ").trim().slice(0, i === 0 ? 450 : 260);
         const line = `[${dateLabel} ${m.timestamp} - ${speaker}${attTag}]: ${snippet}`;
@@ -1097,14 +1096,6 @@ export const ChatFriendScreen: React.FC<ChatFriendScreenProps> = ({
     setInput("");
     setPendingAttachment(null);
     setIsSending(true);
-    setShowTypingDots(true);
-    if (replyDelayTimerRef.current !== null) {
-      window.clearTimeout(replyDelayTimerRef.current);
-    }
-    replyDelayTimerRef.current = window.setTimeout(() => {
-      replyDelayTimerRef.current = null;
-      setShowTypingDots(false);
-    }, 2000);
 
     let streamedReply = "";
 
@@ -1200,6 +1191,14 @@ export const ChatFriendScreen: React.FC<ChatFriendScreenProps> = ({
 
       lastStreamingAssistantIdRef.current = assistantMsgId;
 
+      let shouldIntroduceFeatures = false;
+      try {
+        shouldIntroduceFeatures =
+          window.localStorage.getItem("aura_features_introduced") !== "true";
+      } catch {
+        shouldIntroduceFeatures = false;
+      }
+
       streamedReply = await streamSsePost(
         "/api/chat",
         {
@@ -1209,6 +1208,7 @@ export const ChatFriendScreen: React.FC<ChatFriendScreenProps> = ({
           language: selectedLanguage,
           isVoiceInput,
           wantsReadAloud,
+          shouldIntroduceFeatures,
           attachment: effectiveAttachment
             ? {
                 type: effectiveAttachment.type,
@@ -1235,11 +1235,13 @@ export const ChatFriendScreen: React.FC<ChatFriendScreenProps> = ({
         }
       );
 
-      if (replyDelayTimerRef.current !== null) {
-        window.clearTimeout(replyDelayTimerRef.current);
-        replyDelayTimerRef.current = null;
+      if (shouldIntroduceFeatures && streamedReply.trim()) {
+        try {
+          window.localStorage.setItem("aura_features_introduced", "true");
+        } catch {
+          // ignore storage quota/privacy errors
+        }
       }
-      setShowTypingDots(false);
 
       const fullAiResponse = cleanText(streamedReply);
       const responseMeta = inferLanguageMeta(fullAiResponse, selectedLanguage);
@@ -1288,11 +1290,6 @@ export const ChatFriendScreen: React.FC<ChatFriendScreenProps> = ({
       );
       setErrorMsg(exactError);
     } finally {
-      if (replyDelayTimerRef.current !== null) {
-        window.clearTimeout(replyDelayTimerRef.current);
-        replyDelayTimerRef.current = null;
-      }
-      setShowTypingDots(false);
       setIsSending(false);
     }
   };
@@ -1684,11 +1681,9 @@ export const ChatFriendScreen: React.FC<ChatFriendScreenProps> = ({
         >
           {messages.map((msg) => {
             const isUser = msg.role === "user";
-            const isWaitingFirstToken = !isUser && isSending && !msg.text && showTypingDots;
+            const isWaitingFirstToken = !isUser && isSending && !msg.text;
 
             const isImageAttachment = msg.attachment?.type === "image";
-
-            const isLastMsg = msg.id === messages[messages.length - 1]?.id;
 
             return (
               <div
@@ -1740,10 +1735,11 @@ export const ChatFriendScreen: React.FC<ChatFriendScreenProps> = ({
                   </div>
                 )}
 
-                {/* Message bubble: User keeps accent bubble; AI renders clean borderless Gemini-style prose */}
+                {/* Message bubble: User keeps accent bubble; temporary waiting state shows a clean 3-dot bot bubble; AI prose replaces it immediately */}
                 {(isWaitingFirstToken || msg.text || (msg.attachment && !isImageAttachment)) && (
                   <div
                     dir={msg.isRtl ? "rtl" : "ltr"}
+                    data-typing-bubble={isWaitingFirstToken ? "true" : undefined}
                     style={
                       isUser
                         ? {
@@ -1752,6 +1748,12 @@ export const ChatFriendScreen: React.FC<ChatFriendScreenProps> = ({
                             borderColor: "transparent",
                             textAlign: msg.isRtl ? "right" : "left",
                             direction: msg.isRtl ? "rtl" : "ltr",
+                          }
+                        : isWaitingFirstToken
+                        ? {
+                            backgroundColor: "var(--aura-surface)",
+                            borderColor: "var(--aura-border)",
+                            color: "var(--aura-text)",
                           }
                         : {
                             backgroundColor: "transparent",
@@ -1763,6 +1765,8 @@ export const ChatFriendScreen: React.FC<ChatFriendScreenProps> = ({
                     className={
                       isUser
                         ? "aura-chat-message max-w-[90%] sm:max-w-[80%] rounded-2xl px-4 py-3 text-[16px] leading-[1.65] tracking-normal shadow-sm transition-colors duration-200"
+                        : isWaitingFirstToken
+                        ? "inline-flex items-center justify-center rounded-2xl border px-4 py-3.5 shadow-sm transition-colors duration-200"
                         : "aura-chat-message aura-ai-response w-full max-w-full px-1 py-1.5 text-[16px] leading-[1.65] tracking-normal transition-colors duration-200"
                     }
                   >
@@ -1778,21 +1782,14 @@ export const ChatFriendScreen: React.FC<ChatFriendScreenProps> = ({
                     )}
 
                     {isWaitingFirstToken ? (
-                      <TypingIndicator label={t.chat.replying} />
+                      <TypingIndicator />
                     ) : (
-                      <>
-                        {renderMessageParagraphs(
-                          isUser ? msg.text : cleanText(msg.text),
-                          isUser,
-                          Boolean(msg.isRtl),
-                          t.isRtl
-                        )}
-                        {!isUser && isLastMsg && isSending && (
-                          <div className="mt-2.5 pt-1 flex items-center gap-2">
-                            <TypingIndicator label={t.chat.replying} />
-                          </div>
-                        )}
-                      </>
+                      renderMessageParagraphs(
+                        isUser ? msg.text : cleanText(msg.text),
+                        isUser,
+                        Boolean(msg.isRtl),
+                        t.isRtl
+                      )
                     )}
                   </div>
                 )}
@@ -1811,6 +1808,22 @@ export const ChatFriendScreen: React.FC<ChatFriendScreenProps> = ({
               </div>
             );
           })}
+
+          {isSending && (!messages.length || messages[messages.length - 1].role === "user") && (
+            <div className="flex flex-col items-start animate-aura-enter">
+              <div
+                data-typing-bubble="true"
+                style={{
+                  backgroundColor: "var(--aura-surface)",
+                  borderColor: "var(--aura-border)",
+                  color: "var(--aura-text)",
+                }}
+                className="inline-flex items-center justify-center rounded-2xl border px-4 py-3.5 shadow-sm"
+              >
+                <TypingIndicator />
+              </div>
+            </div>
+          )}
 
           {errorMsg && (
             <div className="rounded-2xl bg-rose-500/10 border border-rose-500/35 px-4 py-3 text-sm text-rose-500">

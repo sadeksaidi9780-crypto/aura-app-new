@@ -13,7 +13,7 @@ function getInstallCopy(lang: string) {
       return {
         installBtn: "تثبيت التطبيق",
         iosBtn: "تثبيت على iOS",
-        iosTitle: "تثبيت Aura AI على iPhone / iPad",
+        iosTitle: "تثبيت AI Chat على iPhone / iPad",
         iosStep1: "1. اضغط على زر المشاركة (Share) في شريط Safari.",
         iosStep2: "2. مرر للأسفل واختر «إضافة إلى الشاشة الرئيسية».",
         closeBtn: "إغلاق",
@@ -22,7 +22,7 @@ function getInstallCopy(lang: string) {
       return {
         installBtn: "Installer",
         iosBtn: "Installer iOS",
-        iosTitle: "Installer Aura AI sur iPhone / iPad",
+        iosTitle: "Installer AI Chat sur iPhone / iPad",
         iosStep1: "1. Appuyez sur le bouton Partager dans la barre Safari.",
         iosStep2: "2. Faites défiler et appuyez sur « Sur l'écran d'accueil ».",
         closeBtn: "Fermer",
@@ -31,7 +31,7 @@ function getInstallCopy(lang: string) {
       return {
         installBtn: "Instalar App",
         iosBtn: "Instalar iOS",
-        iosTitle: "Instalar Aura AI en iPhone / iPad",
+        iosTitle: "Instalar AI Chat en iPhone / iPad",
         iosStep1: "1. Toca el botón Compartir en la barra de Safari.",
         iosStep2: "2. Desplázate y toca «Añadir a pantalla de inicio».",
         closeBtn: "Cerrar",
@@ -40,7 +40,7 @@ function getInstallCopy(lang: string) {
       return {
         installBtn: "Install App",
         iosBtn: "Install App",
-        iosTitle: "Install Aura AI on iPhone / iPad",
+        iosTitle: "Install AI Chat on iPhone / iPad",
         iosStep1: "1. Tap the Share button in the Safari toolbar.",
         iosStep2: "2. Scroll down and tap Add to Home Screen.",
         closeBtn: "Close",
