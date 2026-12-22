@@ -291,7 +291,8 @@ export default function App() {
             // ignore
           }
           setIsSmartLensModalOpen(false);
-        }}
+        }}         selectedLanguage={selectedLanguage}
+
         titleLabel={t.topBar.smartLensLabel}
       />
 
