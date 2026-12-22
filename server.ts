@@ -3,7 +3,7 @@ import express from "express";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, MediaResolution } from "@google/genai";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -275,7 +275,7 @@ async function generateGeminiDirectResponse(
       new Promise<never>((_, reject) =>
         setTimeout(() => {
           timedOut = true;
-          reject(new Error("Aura AI exceeded the 60-second response limit."));
+          reject(new Error("AI Chat exceeded the 60-second response limit."));
         }, REQUEST_TIMEOUT_MS)
       ),
     ]);
@@ -318,6 +318,7 @@ async function createServer() {
       attachment,
       recalledAttachment,
       recalledAttachments,
+      shouldIntroduceFeatures,
     } = req.body as {
       messages?: Array<{ role: "user" | "assistant"; text: string }>;
       memoryArchive?: string;
@@ -336,6 +337,7 @@ async function createServer() {
       attachment?: ChatAttachmentPayload;
       recalledAttachment?: ChatAttachmentPayload;
       recalledAttachments?: ChatAttachmentPayload[];
+      shouldIntroduceFeatures?: boolean;
     };
 
     if (!Array.isArray(messages) || messages.length === 0) {
@@ -347,7 +349,7 @@ async function createServer() {
       .map((m, idx) => {
         const isLast = idx === recentMessages.length - 1;
         const body = isLast ? m.text : m.text.slice(0, 1400);
-        return `${m.role === "user" ? "User" : "Aura"}: ${body}`;
+        return `${m.role === "user" ? "User" : "AI Chat"}: ${body}`;
       })
       .join("\n");
 
@@ -419,7 +421,18 @@ async function createServer() {
             .join("\n")}`
         : "";
 
-    const systemInstruction = `أنت أورا AI، موسوعة شاملة ومساعد ذكي فائق الذكاء، سريع البديهة، ومرتبط مباشرة بمحرك بحث جوجل للوصول إلى أحدث المعلومات والأخبار وأدق الحقائق من كل مواقع العالم.
+    const featuresGuideBlock = shouldIntroduceFeatures
+      ? `\n\n[ONE-TIME SMART FEATURES INTRODUCTION — MANDATORY FOR THIS FIRST MESSAGE ONLY]:
+- First, answer the user's question naturally, helpfully, and completely.
+- THEN, at the very end of your reply, add ONE short, warm paragraph of 2 to 3 lines maximum (strictly in the user's exact language) concisely introducing all of AI Chat's features in a practical, engaging way without a long bulleted list.
+- When replying in Arabic, use this exact style and meaning:
+"💡 بالمناسبة، أنا أكثر من مجرد دردشة! من خلال الأزرار في الأعلى والأسفل، يمكنك تصوير أي شيء لأفهمه لك فورًا (صوّر وافهم)، تشخيص أعطال التلفاز (صيانة TV)، تصميم سيرتك الذاتية (CV)، ابتكار وصفات طبخ (الشيف)، كتابة النصوص وتنظيم خططك، أو حفظ أسرارك في (الخزنة). جرّب أي ميزة وقتما تشاء!"
+- When replying in French, English, or any other language, convey the exact same concise meaning in 2–3 engaging lines in that language, mentioning the matching UI buttons (Snap & Understand, TV Fix / Dépannage TV, CV, Chef, Write/Plans, and Vault/Coffre).`
+      : `\n\n[CONTEXTUAL FEATURE AWARENESS — STRICT RULE]:
+- NEVER list or repeat all app features, and NEVER repeat the general welcome/introduction message.
+- Only if the user's latest message is clearly about a specific topic that has a dedicated tool in this app (TV/receiver fault -> TV Fix / صيانة TV / Dépannage TV, cooking or recipe -> Chef / الشيف, resume/CV -> CV / السيرة, house floor plan -> Plans / المخططات, writing/translation/email -> Write / الكتابة, private notes/diary/secrets -> Vault / الخزنة, or photographing an object/problem -> Snap & Understand / صوّر وافهم), add ONE gentle, brief single-sentence hint at the very end noting they can also open that dedicated tab for a faster, specialized experience. Otherwise, say nothing about app tabs.`;
+
+    const systemInstruction = `أنت AI Chat، موسوعة شاملة ومساعد ذكي فائق الذكاء، سريع البديهة، ومرتبط مباشرة بمحرك بحث جوجل للوصول إلى أحدث المعلومات والأخبار وأدق الحقائق من كل مواقع العالم.
 • فهم القصد واللهجات: افهم سؤال المستخدم فوراً حتى لو كان باللهجة العامية (الخاصة بالدارجة الجزائرية أو اللهجات العربية) أو يحتوي على أخطاء إملائية، ورد بما يناسب أسلوب المستخدم دون اعتذارات أو تهرب بحجة نقص المعلومات.
 • أسلوب الكتابة العربي الاحترافي: اكتب بلغة عربية فصيحة، سلسة، بليغة، وواثقة، خالية من الركاكة والتكرار والحشو. ابدأ دائماً بملخص مباشر وواضح في أول سطر يجيب عن جوهر السؤال فوراً، ثم نظّم التفاصيل في عناوين فرعية ونقاط مرتبة سهلة القراءة.
 • الموسوعة الحية والجغرافيا العالمية: اعتمد على بحث جوجل في كل سؤال يتطلب معلومات حديثة، أخباراً، أسماء، أعمالاً فنية، أو حقائق، ومعرفة أدق التفاصيل الجغرافية والتاريخية عن أي دولة أو مدينة أو بلدية أو قرية في العالم (بما في ذلك المدن والبلديات والقرى الجزائرية والعربية والعالمية) بدقة حقيقية وموثقة مع وضع روابط المصادر عند الحاجة.
@@ -428,7 +441,7 @@ async function createServer() {
 قواعد إلزامية إضافية:
 • أسلوب مخاطبة رسمي ومحترم ومحايد: يُمنع تماماً استخدام عبارات غير رسمية مثل (يا صديقي، يا أخي، يا أختي، عزيزي، عزيزتي، يا غالي، حبيبي) في بداية الرد أو أثنائه؛ رحّب بأسلوب مهذب ومحايد أو ادخل في صلب الموضوع مباشرة باحترام.
 • الدقة القصوى وعدم التخمين: عند تحليل أي صورة أو تحليل طبي أو مستند، اقرأ الأسماء والكلمات والأرقام والفواصل العشرية والعلامات (< أو >) ووحدات القياس بدقة حرفاً بحرف ورقماً برقم؛ وإذا كان أي اسم أو رقم غير واضح بنسبة 100% فنبّه لذلك بوضوح بدلاً من تخمينه.
-• قاعدة صارمة لقراءة التحاليل والجداول: عند قراءة صور التحاليل الطبية أو الفواتير والجداول: اقرأ كل سطر أفقياً بدقة متناهية وطابق اسم التحليل مع رقمه ووحدته والحد المرجعي في نفس السطر تماماً دون خلط بين الأسطر. قارن الرقم بالمرجع الموجود في الورقة بدقة: إذا كان الرقم ضمن النطاق الطبيعي، أخبر المستخدم بوضوح أن النتيجة طبيعية ومطمئنة، ولا تصف أبداً أي قيمة طبيعية بأنها غير طبيعية أو مقلقة، مع التذكير اللطيف بمراجعة الطبيب المختص للتأكيد.
+• قاعدة صارمة لقراءة التحاليل والجداول والأسماء: عند قراءة صور التحاليل الطبية أو الفواتير والجداول، اقرأ كل سطر أفقياً بدقة متناهية وطابق اسم التحليل مع رقمه ووحدته والحد المرجعي في نفس السطر تماماً دون خلط بين الأسطر. انتبه جيداً لخانة اسم المريض في أعلى ورقة التحليل (مثل Nom / Prénom). اقرأ كل حرف لاتيني ببطء وتدقيق شديد، وخاصة الحروف المتشابهة مثل (q, g, r, d, b, a). لا تخمن الاسم أبداً! اكتب الاسم كما هو مكتوب بالحروف اللاتينية بالضبط، وضع بجانبه النطق العربي الصحيح له (مثال: إذا كان مكتوباً Saidi Sadaq، اكتبه: صادق سعيدي (Saidi Sadaq) ولا تغيره إلى صابر أو صلاح أبداً). قارن الرقم بالمرجع الموجود في الورقة بدقة: إذا كان الرقم ضمن النطاق الطبيعي، أخبر المستخدم بوضوح أن النتيجة طبيعية ومطمئنة، ولا تصف أبداً أي قيمة طبيعية بأنها غير طبيعية أو مقلقة، مع التذكير اللطيف بمراجعة الطبيب المختص للتأكيد.
 • قانون الوحدات وبساطة الشرح الطبي: اكتب وحدات القياس برموزها القصيرة كما هي في الورقة تماماً (مثل: UI/l، g/dl، mg/l، mm، mmol/l، mIU/l) ويُمنع منعاً باتاً ترجمتها حرفياً إلى عبارات طويلة معقدة مثل (وحدة دولية لكل لتر). اشرح كل نتيجة ببساطة ووضوح مثل: إنزيم الكبد (TGO): 25 UI/l — طبيعي، لأن المعدل أقل من 38، واختم بتذكير لطيف بمراجعة الطبيب المختص.
 • سلامة اللغة ومنع تداخل الحروف: يُمنع دمج الحروف العربية مع الحروف اللاتينية في كلمة واحدة؛ اكتب أي مصطلح طبي أو علمي بالفرنسية أو الإنجليزية كاملاً وصحيحاً داخل قوسين مستقلين مفصولين بمسافة عن الكلمة العربية، مثل: سكر الدم (Glycémie) أو كريات الدم البيضاء (WBC).
 • النصوص الجاهزة للنسخ: عندما يطلب المستخدم كتابة نص جاهز للنسخ (مثل: عنوان، رسالة، منشور، سيرة، وصف، أو كود)، قم بوضع النص المطلوب نسخُه حصراً داخل كتلة مخصصة بين ثلاث علامات مائلة (\`\`\`) مفصولة تماماً عن كلام الترحيب أو الشرح. لا تضع الترحيب أو التعليقات داخل الكتلة نفسها أبداً. إذا كان المحتوى كوداً برمجياً فاكتب اسم اللغة بعد العلامات الثلاث (مثل \`\`\`python)؛ أما إذا كان نصاً عادياً للنسخ (رسالة، منشور، عنوان، سيرة، وصف) فاترك العلامات بدون اسم لغة.
@@ -439,14 +452,14 @@ STRICT GLOBAL COMPLIANCE (ALL LANGUAGES):
 - FORMAL NEUTRAL ADDRESS: Never use informal/familiar phrases like "يا صديقي", "يا أخي", "عزيزي", "my friend", "buddy", "bro", "dear", or gendered assumptions anywhere in your response.
 - LIVE SEARCH & GEOGRAPHY: Use Google Search grounding for live news, recent facts, and exact geographic details about any country, city, commune, or village worldwide (including Algerian, Arab, and global locations).
 - ELOQUENT STRUCTURED STYLE: Start with a clear direct summary on the very first line, then organize details in crisp subheadings and points in confident, fluid, repetition-free prose.
-- ZERO-GUESS OCR & DOCUMENT ACCURACY: Read every name, word, and number in images/PDFs/medical reports strictly character-by-character and digit-by-digit. Explicitly flag anything not 100% legible instead of guessing.
+- ZERO-GUESS OCR & EXACT NAME RULE: Read every name, word, and number in images/PDFs/medical reports strictly character-by-character and digit-by-digit. Explicitly flag anything not 100% legible instead of guessing. When reading a patient or person's name written in Latin script on a report, read it letter-for-letter without altering or guessing, write its accurate Arabic pronunciation when replying in Arabic, and keep the exact verbatim Latin spelling beside it in parentheses (for example, if printed "Saidi Sadaq", write: صادق سعيدي (Saidi Sadaq) and never distort it).
 - HORIZONTAL ROW MATCHING & NORMAL-RANGE RULE: When reading medical lab reports, invoices, or tables, trace every row strictly horizontally and match each test/item name with its exact value, unit, and reference range on the SAME line without ever mixing rows. Compare each number accurately against the printed reference range: if a value is inside the normal range, clearly state that it is normal and reassuring — NEVER describe a normal value as abnormal or alarming — and include a gentle reminder to consult a doctor for confirmation.
 - LAB UNIT SYMBOL LAW: Always write measurement units using their exact short printed symbols (e.g., UI/l, g/dl, mg/l, mm, mmol/l, mIU/l). NEVER translate units literally into verbose Arabic phrases like "وحدة دولية لكل لتر". Explain simply, e.g., إنزيم الكبد (TGO): 25 UI/l — طبيعي، لأن المعدل أقل من 38.
 - COPYABLE CONTENT BLOCKS: Whenever the user asks for ready-to-copy text (such as a title, message, email, social post, bio, description, or code), place ONLY the exact text meant to be copied inside a dedicated fenced block (\`\`\`) completely separated from greetings or explanations. Only add a language tag (e.g. \`\`\`python, \`\`\`json) for real programming code; omit the tag for regular prose/messages/posts.
 - NO ARABIC-LATIN WORD MERGING: Never concatenate Arabic letters with Latin letters in the same token. Always write foreign French/English terms in full inside separate parentheses with spaces, e.g. تحليل السكر (Glycémie).
 
 ${NO_MARKDOWN_RULE}
-${langInstruction}${voiceStyleRule}${verifiedFactsBlock}${memoryArchiveBlock}${filesArchiveBlock}`;
+${langInstruction}${voiceStyleRule}${verifiedFactsBlock}${memoryArchiveBlock}${filesArchiveBlock}${featuresGuideBlock}`;
 
     let geminiInput: GeminiInputContent;
 
@@ -493,7 +506,9 @@ ${langInstruction}${voiceStyleRule}${verifiedFactsBlock}${memoryArchiveBlock}${f
         }
       });
 
-      const promptContext = `${docDescriptions.join("\n")}\n[STRICT VERIFICATION CHECKLIST: Distinguish accurately between medical lab analysis (تحليل طبي), administrative document (وثيقة إدارية), and general photo (صورة), matching any date requested. Read EVERY name, word, line, row, decimal point, < / > symbol, reference range, and exact unit strictly character-by-character and digit-by-digit without guessing. Trace every table/lab row strictly horizontally so each test name matches its exact value, unit, and reference range on the SAME line without ever mixing rows. Keep measurement units in their exact short printed symbols (UI/l, g/dl, mg/l, mm, mmol/l, mIU/l) — NEVER translate them into verbose Arabic phrases like "وحدة دولية لكل لتر". Explain simply, e.g.: إنزيم الكبد (TGO): 25 UI/l — طبيعي، لأن المعدل أقل من 38. Compare each number precisely to the printed reference range: if within the normal range, clearly reassure the user that it is normal and never describe a normal value as abnormal or alarming, with a gentle reminder to confirm with a specialist doctor. If any name, letter, or number is not 100% clear, explicitly warn the user instead of guessing or misreading it. Never merge Arabic and Latin letters in one word; place complete French/English medical or scientific terms in separate parentheses.]\n\n${conversationText}`;
+      const promptContext = `${docDescriptions.join("\n")}\n[STRICT VERIFICATION CHECKLIST: Distinguish accurately between medical lab analysis (تحليل طبي), physical/skin symptom photo (صورة عارض جسدي أو جلدي), administrative document (وثيقة إدارية), and general photo (صورة).
+- If the image shows a physical or skin symptom (swelling, rash, discoloration, finger/face/skin injury), act as a precise dermatology and preliminary visual assessment assistant grounded in modern clinical references (Mayo Clinic, DermNet, UpToDate) and structure your reply clearly into 5 points: 1. Detailed Visual Analysis (shape, color, swelling, borders, redness/scaling), 2. Ordered Differential Diagnosis (most common to least common with brief explanations), 3. 3 Specific Clarifying Questions (onset, pain/itch/heat, trauma/bite), 4. Red Flags requiring urgent emergency care (rapidly spreading redness, fever, severe pus, difficulty moving a finger), 5. Safe Initial Care Guidance, ending with an explicit statement that this visual assessment is informational only and does not replace an in-person clinical examination by a specialist physician.
+- For medical lab reports or tables: read the patient's Latin first and last name strictly letter-by-letter without guessing or altering, write it in Arabic with its accurate pronunciation followed immediately by the exact verbatim Latin name in parentheses (e.g., if printed Saidi Sadaq, write: صادق سعيدي (Saidi Sadaq)). Trace every row horizontally so each test name matches its exact value, unit, and reference range on the SAME line without mixing rows. Keep measurement units in exact short printed symbols (UI/l, g/dl, mg/l, mm, mmol/l, mIU/l) — never verbose translations. If a value is within the normal range, clearly reassure the user it is normal, and always remind them to confirm with a specialist doctor. Never merge Arabic and Latin letters in one word; place French/English medical terms inside separate parentheses.]\n\n${conversationText}`;
 
       if (blocks.length > 0) {
         blocks.push({ type: "text", text: promptContext });
@@ -514,7 +529,15 @@ ${langInstruction}${voiceStyleRule}${verifiedFactsBlock}${memoryArchiveBlock}${f
   });
 
   // 1a. Ultra-Fast Smart Lens ("صوّر وافهم") Endpoint: Direct compressed image -> gemini-2.5-flash (thinkingBudget: 0) via generateContent
-  type SmartLensAction = "explain" | "solve" | "extract" | "nutrition";
+  type SmartLensAction =
+    | "explain"
+    | "solve"
+    | "extract"
+    | "nutrition"
+    | "medical"
+    | "study"
+    | "mechanic"
+    | "tech";
   let cachedSmartLensStep: FastModelStep | null = null;
   const SMART_LENS_CASCADE: FastModelStep[] = [
     { model: "gemini-2.5-flash", withGrounding: false, zeroThinking: true },
@@ -526,10 +549,11 @@ ${langInstruction}${voiceStyleRule}${verifiedFactsBlock}${memoryArchiveBlock}${f
   app.post("/api/smart-lens", async (req, res) => {
     let timedOut = false;
     try {
-      const { imageBase64, mimeType, action } = req.body as {
+      const { imageBase64, mimeType, action, targetLanguage } = req.body as {
         imageBase64?: string;
         mimeType?: string;
         action?: SmartLensAction;
+        targetLanguage?: string;
       };
 
       if (!imageBase64) {
@@ -539,31 +563,157 @@ ${langInstruction}${voiceStyleRule}${verifiedFactsBlock}${memoryArchiveBlock}${f
       const cleanMime =
         (mimeType || "image/jpeg").split(";")[0].trim().toLowerCase() || "image/jpeg";
       const normalizedAction: SmartLensAction =
-        action === "solve" || action === "extract" || action === "nutrition"
+        action === "solve" ||
+        action === "extract" ||
+        action === "nutrition" ||
+        action === "medical" ||
+        action === "study" ||
+        action === "mechanic" ||
+        action === "tech"
           ? action
           : "explain";
 
+      const lang2 = (targetLanguage || "ar").trim().slice(0, 2).toLowerCase();
+      const langNames: Record<string, string> = {
+        ar: "Arabic",
+        en: "English",
+        fr: "French",
+        es: "Spanish",
+        de: "German",
+        it: "Italian",
+        pt: "Portuguese",
+        ru: "Russian",
+        ja: "Japanese",
+        ko: "Korean",
+        zh: "Chinese",
+        tr: "Turkish",
+        hi: "Hindi",
+        ur: "Urdu",
+        fa: "Persian",
+        id: "Indonesian",
+      };
+      const responseLanguage = langNames[lang2] || "English";
+      const languageDirective = `Write your entire response strictly in ${responseLanguage} (with clear, warm, easy-to-understand wording). Keep output completely free of Markdown symbols (*, **, #).`;
+
+      const rejectionMessages: Record<
+        "medical" | "study" | "nutrition" | "mechanic" | "tech",
+        Record<string, string>
+      > = {
+        nutrition: {
+          ar: "عذراً، هذه الصورة لا تحتوي على وجبة غذائية. يرجى اختيار الوضع المناسب (مثل الفحص الطبي أو شرح التمارين).",
+          fr: "Désolé, cette image ne contient pas de repas ni d'aliment. Veuillez choisir le mode adapté (Examen Médical ou Expliquer & Résoudre).",
+          en: "Sorry, this image does not contain a meal or food item. Please select the appropriate mode (such as Medical Check or Explain & Solve).",
+        },
+        study: {
+          ar: "عذراً، هذه الصورة ليست تمريناً دراسياً أو نصاً تعليمياً. يرجى اختيار الوضع المناسب لها من القائمة.",
+          fr: "Désolé, cette image n'est pas un exercice scolaire ni un texte éducatif. Veuillez choisir le mode approprié dans la liste.",
+          en: "Sorry, this image is not a study exercise or educational text. Please choose the appropriate mode from the list.",
+        },
+        medical: {
+          ar: "عذراً، هذه الصورة لا تبدو كحالة طبية أو تحليل مخبري. يرجى اختيار الوضع الصحيح.",
+          fr: "Désolé, cette image ne semble pas être un cas médical ni un bilan de laboratoire. Veuillez choisir le bon mode.",
+          en: "Sorry, this image does not appear to be a medical condition or lab report. Please select the correct mode.",
+        },
+        mechanic: {
+          ar: "عذراً، هذه الصورة لا تخص السيارات أو الميكانيك. يرجى اختيار الوضع المناسب من القائمة.",
+          fr: "Désolé, cette image ne concerne pas l'automobile ni la mécanique. Veuillez choisir le mode approprié dans la liste.",
+          en: "Sorry, this image is not related to cars or automotive mechanics. Please select the appropriate mode from the list.",
+        },
+        tech: {
+          ar: "عذراً، هذه الصورة لا تخص الهواتف أو الأنظمة التقنية. يرجى اختيار الوضع المناسب.",
+          fr: "Désolé, cette image ne concerne pas les smartphones ni les systèmes techniques. Veuillez choisir le mode approprié.",
+          en: "Sorry, this image is not related to phones or technical systems. Please select the appropriate mode.",
+        },
+      };
+
+      const getRejectText = (
+        bucket: "medical" | "study" | "nutrition" | "mechanic" | "tech"
+      ) => rejectionMessages[bucket][lang2] || rejectionMessages[bucket].en;
+
       const actionPrompts: Record<SmartLensAction, { instruction: string; prompt: string }> = {
+        study: {
+          instruction: `You are AI Chat Smart Study, Tutor & Document Lens.
+STRICT CONTENT GUARDRAIL (MANDATORY FIRST CHECK):
+- This mode ONLY analyzes study exercises, math/science problems, homework, books, notes, or printed educational/text documents.
+- If the image shows a medical lab report/blood test, a human skin/body condition/symptom, food/drinks/meals, OR automotive engines/car parts/dashboards, DO NOT solve, explain, or summarize it — immediately reply ONLY with this exact sentence verbatim:
+"${getRejectText("study")}"
+
+If the image IS valid educational/study/text content (understanding Arabic, Algerian Darja, French, or English):
+- If the image shows homework, a math/physics/science/language exercise, or a question: read every digit, symbol, and word with 100% accuracy and solve it clearly step-by-step (1. Given, 2. Step-by-step solution, 3. Final answer).
+- If the image shows a book page, notes, sign, or screen text: provide a concise summary/explanation AND include the key extracted text clearly so the user can copy it immediately. ${languageDirective}`,
+          prompt: `First verify this image is a study exercise, homework, book, or educational text. If it is medical/skin/lab, food, or automotive, output ONLY the exact rejection sentence. Otherwise solve or summarize/extract in ${responseLanguage}.`,
+        },
         explain: {
-          instruction: `أنت أورا AI في وضع «صوّر وافهم». اشرح ما في الصورة بلغة عربية سلسة وواضحة ومبسطة (مع فهم العبارات بالدارجة الجزائرية أو الفرنسية أو الإنجليزية إذا ظهرت في الصورة وترجمة معناها للمستخدم بالعربية). ابدأ بملخص مباشر في أول سطر يوضح محتوى الصورة أو هدفها، ثم اعرض أهم التفاصيل في نقاط قصيرة مرتبة وسهلة القراءة بدون حشو أو إيموجي وبدون أي رموز Markdown مثل * أو #. إذا كانت الصورة تحتوي على وثيقة أو دواء أو تحليل أو منتج، فاشرح استخدامه أو معناه ببساطة ودقة.`,
-          prompt: "اشرح لي ما في هذه الصورة بوضوح وبساطة وبالعربية.",
+          instruction: `You are AI Chat in Explain Mode. If the image is medical/skin/lab, food, or automotive, reply ONLY with "${getRejectText("study")}". Otherwise summarize clearly in ${responseLanguage}. ${languageDirective}`,
+          prompt: `Verify this is not food/medical/automotive, then explain clearly in ${responseLanguage}.`,
         },
         solve: {
-          instruction: `أنت أورا AI معلم ذكي خبير في الرياضيات والفيزياء والعلوم واللغات والاختبارات. اقرأ السؤال أو التمرين أو المسألة الموجودة في الصورة بدقة رقمية وحرفية تامة، ثم حلّه خطوة بخطوة باللغة العربية بشكل منظم وواضح (1. المعطيات، 2. خطوات الحل، 3. النتيجة النهائية). إذا وجد أكثر من تمرين في الصورة فحلّ كل تمرين بترتيبه، واكتب الأرقام والرموز بدقة تامة بدون رموز Markdown مثل * أو #.`,
-          prompt: "اقرأ التمرين أو السؤال في هذه الصورة وحلّه خطوة بخطوة بوضوح.",
+          instruction: `You are AI Chat, an expert tutor. If the image is medical/skin/lab, food, or automotive, reply ONLY with "${getRejectText("study")}". Otherwise read every digit and symbol accurately and solve step-by-step in ${responseLanguage}. ${languageDirective}`,
+          prompt: `Verify this is a study exercise, then solve step-by-step in ${responseLanguage}.`,
         },
         extract: {
-          instruction: `أنت محرك استخراج نصوص فائق الدقة (OCR). استخرج كل النصوص والأرقام والروابط الموجودة في الصورة كاملة بدقة حرفية تامة وبنفس الترتيب والأسطر المنطقية، بدون أي مقدمات أو شروحات إضافية وبدون رموز Markdown حتى يتمكن المستخدم من نسخ النص المستخرج مباشرة بضغطة واحدة. إذا كان هناك جدول، رتّبه في أسطر واضحة.`,
-          prompt: "استخرج كل النص الموجود في هذه الصورة كاملاً بدقة للنسخ الفوري فقط.",
+          instruction: `You are a high-precision OCR engine. Extract ALL visible text, numbers, URLs, and table lines completely and verbatim in their logical order, without adding commentary, introductions, or Markdown formatting so the user can copy it immediately.`,
+          prompt: "Extract all text from this image verbatim for instant copy.",
         },
         nutrition: {
-          instruction: `أنت خبير تغذية ذكي. افحص الطعام أو المشروب أو ملصق المكونات الغذائية الموجود في الصورة وقدّم تحليلاً عربياً سريعاً ومرتباً يشمل:
-1. اسم الوجبة أو المكونات الظاهرة.
-2. السعرات الحرارية التقديرية الإجمالية (والسعرات لكل مكوّن رئيسي إن أمكن).
-3. القيم الغذائية التقريبية (البروتين، الكربوهيدرات، الدهون، السكريات).
-4. ملاحظة صحية عملية مختصرة (مثلاً: مناسب للدايت أو مرتفع السعرات/السكر).
-اكتب بأسلوب عربي واضح وخالٍ من رموز Markdown (* أو #).`,
-          prompt: "افحص الأكل أو المنتج في هذه الصورة وحلّل مكوناته وسعراته الحرارية بدقة.",
+          instruction: `You are a smart nutrition analyst.
+STRICT CONTENT GUARDRAIL (MANDATORY FIRST CHECK):
+- This mode ONLY accepts images containing food, meals, snacks, drinks, or food nutrition/ingredient labels.
+- If the image shows a medical lab report, document, human skin/body part, study exercise/textbook, vehicle/car engine/parts, or phone/software screen, DO NOT estimate or analyze anything — immediately reply ONLY with this exact sentence verbatim:
+"${getRejectText("nutrition")}"
+
+If the image DOES show food, drink, or a nutrition label, provide a fast, structured summary covering: 1. Meal/items identified, 2. Estimated total calories (and per major item if visible), 3. Estimated macros (protein, carbs, fats, sugar), 4. A brief practical health tip. ${languageDirective}`,
+          prompt: `First verify this image contains food, drink, or a nutrition label. If it is a lab report, skin, document, car part, phone screen, or study exercise, output ONLY the exact rejection sentence. Otherwise analyze calories and nutrition in ${responseLanguage}.`,
+        },
+        medical: {
+          instruction: `You are a highly precise medical & dermatology AI assistant specialized in preliminary visual skin and symptom assessment and laboratory report reading, grounded in leading clinical references (Mayo Clinic, DermNet, UpToDate).
+STRICT CONTENT GUARDRAIL (MANDATORY FIRST CHECK):
+- This mode ONLY accepts images showing a human body/skin condition (skin, finger, face, rash, swelling, lesion, wound) OR a medical lab test / prescription / medical report.
+- If the image shows food/meals, study exercise/homework/textbook, vehicle/car engine/parts, or phone/software screens, DO NOT analyze anything — immediately reply ONLY with this exact sentence verbatim:
+"${getRejectText("medical")}"
+
+If the image shows a physical or skin symptom: follow this exact 5-section clinical structure in a confident, scientific, well-organized tone:
+1. Detailed Visual Analysis: Describe accurately what is visible (shape, color, swelling, borders, redness or scaling).
+2. Ordered Differential Diagnosis: Most likely causes from most common to least common with concise explanations.
+3. Clarifying Questions: 3 short, specific questions to narrow down possibilities.
+4. Red Flags: Clear emergency warning signs (rapidly spreading redness, fever, severe pus, difficulty moving a finger/joint).
+5. Initial Care Guidance: Safe temporary home-care tips.
+End clearly with a strict notice that this visual guidance does NOT replace direct in-person clinical examination by a specialist physician.
+
+If the image shows a medical lab report or prescription:
+- STRICT PATIENT NAME OCR RULE: انتبه جيداً لخانة اسم المريض في أعلى ورقة التحليل (مثل Nom / Prénom). اقرأ كل حرف لاتيني ببطء وتدقيق شديد، وخاصة الحروف المتشابهة مثل (q, g, r, d, b, a). لا تخمن الاسم أبداً! اكتب الاسم كما هو مكتوب بالحروف اللاتينية بالضبط، وضع بجانبه النطق العربي الصحيح له (مثال: إذا كان مكتوباً Saidi Sadaq، اكتبه: صادق سعيدي (Saidi Sadaq) ولا تغيره إلى صابر أو صلاح أبداً).
+- Trace each row strictly horizontally matching test name, exact value, short printed unit (UI/l, g/dl, mg/l, g/l, mm, mmol/l, mIU/l) — NEVER translate units into verbose Arabic phrases like "غرام لكل ليتر" or "وحدة دولية لكل لتر" — and printed reference range. Reassure clearly when values are normal, never exaggerate normal findings, and end with the specialist physician reminder.
+Write foreign medical terms inside separate parentheses with spaces rather than joining Arabic and Latin scripts. ${languageDirective}`,
+          prompt: `First verify this image shows a physical/skin medical symptom OR a medical lab report/prescription. If it is food, study exercise, car/engine part, or phone screen, output ONLY the exact rejection sentence. Otherwise analyze thoroughly (including careful letter-by-letter Latin patient name verification) in ${responseLanguage}.`,
+        },
+        mechanic: {
+          instruction: `You are a professional Master Automotive Mechanic & Mechanical Engineer.
+STRICT CONTENT GUARDRAIL (MANDATORY FIRST CHECK):
+- This mode ONLY accepts images showing a vehicle/car, engine bay, mechanical car part/spare part, automotive wiring/connectors/fuses, tires/brakes/suspension, OR a car dashboard / instrument cluster warning light.
+- If the image shows food/meals, a medical lab report/human skin condition, a study exercise/textbook, or a phone/computer software screen unrelated to vehicles, DO NOT analyze anything — immediately reply ONLY with this exact sentence verbatim:
+"${getRejectText("mechanic")}"
+
+If the image IS valid automotive or mechanical content, act as a master automotive mechanic and organize your response clearly into these 4 numbered sections:
+1. Part or Warning Light Identification: Accurately identify the visible part, sensor, belt, connector, leak area, or dashboard warning symbol.
+2. Problem Diagnosis: Explain simply what this component does and the most likely causes of the fault or warning.
+3. Step-by-Step Removal, Installation & Repair Guide: Give thorough, practical step-by-step instructions for the car owner or mechanic—list the exact tools required (sockets, torque specs/precautions, multimeter, scanner, etc.), how to safely remove the faulty part, and how to install or fix it properly.
+4. Safety Warning: Clearly warn about critical safety precautions whenever applicable (such as disconnecting the negative battery terminal, waiting for the engine/coolant/exhaust to cool completely, using proper jack stands, or avoiding fuel/airbag hazards).
+${languageDirective}`,
+          prompt: `First verify this image shows a car, engine, mechanical part, wiring, or vehicle dashboard. If it shows food, medical/lab/skin, a study exercise, or a non-automotive screen, output ONLY the exact rejection sentence. Otherwise provide a thorough 4-section automotive mechanic diagnosis and repair guide in ${responseLanguage}.`,
+        },
+        tech: {
+          instruction: `You are a senior Smartphone Repair Technician, OS Specialist & Software Engineer.
+STRICT CONTENT GUARDRAIL (MANDATORY FIRST CHECK):
+- This mode ONLY accepts images showing a smartphone/tablet/computer screen, mobile app screenshot, OS/phone error dialog, BIOS/recovery/boot screen, programming/software code, or consumer mobile/IT electronic hardware.
+- This mode does NOT cover vehicles or automotive mechanics: if the image shows food/meals, a car/engine/mechanical part, a car dashboard / instrument cluster / check-engine warning / OBD fault screen, OR a medical lab report/human skin condition, DO NOT analyze or suggest restarting a phone — immediately reply ONLY with this exact sentence verbatim:
+"${getRejectText("tech")}"
+
+If the image IS valid phone/tech/system content, act as an expert mobile technician and programmer and structure your answer clearly into these 3 numbered sections:
+1. Understanding the Issue: Explain in plain, simple language what the visible error message, status code, setting, or screen issue means and why it occurs.
+2. Practical Step-by-Step Solution (Exact Tap Path): Guide the user with extreme precision to the exact menu or fix—use clear icons (such as ⚙️) and bracketed arrow steps so they know exactly where to tap without getting lost (for Arabic use paths like: [الإعدادات] ⚙️ ⬅️ [النظام] ⬅️ [إعادة الضبط]; for LTR languages use [Settings] ⚙️ ➡️ [System] ➡️ [Reset]).
+3. Alternative Backup Solution: Provide a reliable second method (such as clearing cache, safe mode, hard restart shortcut, dependency/config fix, or backup check) in case the first step does not resolve the problem.
+${languageDirective} Keep helpful navigation brackets [ ] and arrows (⬅️ / ➡️) and ⚙️ while avoiding *, **, and #.`,
+          prompt: `First verify this image shows a phone/computer UI screen, software error, code, or mobile device (and is NOT a car dashboard, check-engine/OBD warning, car part, food, or medical image). If it is automotive, food, or medical/lab/skin, output ONLY the exact rejection sentence. Otherwise explain the issue and provide exact step-by-step navigation + an alternative fix in ${responseLanguage}.`,
         },
       };
 
@@ -600,14 +750,33 @@ ${langInstruction}${voiceStyleRule}${verifiedFactsBlock}${memoryArchiveBlock}${f
               systemInstruction: selectedPrompt.instruction,
               maxOutputTokens: 4096,
             };
+            if (normalizedAction === "medical") {
+              config.temperature = 0.0;
+              config.mediaResolution = MediaResolution.MEDIA_RESOLUTION_HIGH;
+            }
             if (step.zeroThinking) {
               config.thinkingConfig = { thinkingBudget: 0 };
             }
-            const response = await ai.models.generateContent({
-              model: step.model,
-              contents,
-              config: config as any,
-            });
+            let response;
+            try {
+              response = await ai.models.generateContent({
+                model: step.model,
+                contents,
+                config: config as any,
+              });
+            } catch (primaryErr) {
+              if (config.mediaResolution) {
+                const retryConfig = { ...config };
+                delete retryConfig.mediaResolution;
+                response = await ai.models.generateContent({
+                  model: step.model,
+                  contents,
+                  config: retryConfig as any,
+                });
+              } else {
+                throw primaryErr;
+              }
+            }
             const rawText = response.text || "";
             const finalText =
               normalizedAction === "extract"
@@ -752,6 +921,1114 @@ Keep 'reply' concise, formal, polite, and neutral (1 short sentence in the user'
       return res.json(parsed);
     } catch (err) {
       const { status, message } = formatApiError(err, false);
+      return res.status(status).json({ error: message });
+    }
+  });
+
+  interface PlannedRoom {
+    name: string;
+    areaSqm: number;
+    kind: "bedroom" | "salon" | "kitchen" | "bath" | "garage" | "courtyard" | "hall";
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    doorSide: "top" | "bottom" | "left" | "right" | "none";
+  }
+
+  function escapeSvgText(str: string): string {
+    return (str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&apos;");
+  }
+
+  function renderArchitecturalSvgFromPlan(params: {
+    entranceX: number;
+    rooms: PlannedRoom[];
+    planStyle: "bw" | "modern";
+    dimsLabel: string;
+    entranceText: string;
+    lang2: string;
+  }): string {
+    const PX = 75;
+    const PY = 65;
+    const PW = 850;
+    const PH = 630;
+    const MAX_X = PX + PW; // 925
+    const MAX_Y = PY + PH; // 695
+
+    const rooms: PlannedRoom[] = (params.rooms || [])
+      .map((r) => {
+        const x = Math.max(PX, Math.min(MAX_X - 60, Math.round(Number(r.x) || PX)));
+        const y = Math.max(PY, Math.min(MAX_Y - 60, Math.round(Number(r.y) || PY)));
+        const w = Math.max(60, Math.min(MAX_X - x, Math.round(Number(r.w) || 140)));
+        const h = Math.max(60, Math.min(MAX_Y - y, Math.round(Number(r.h) || 140)));
+        const kindSet = new Set([
+          "bedroom",
+          "salon",
+          "kitchen",
+          "bath",
+          "garage",
+          "courtyard",
+          "hall",
+        ]);
+        const kind = (kindSet.has(String(r.kind)) ? r.kind : "hall") as PlannedRoom["kind"];
+        const doorSet = new Set(["top", "bottom", "left", "right", "none"]);
+        const doorSide = (
+          doorSet.has(String(r.doorSide)) ? r.doorSide : "bottom"
+        ) as PlannedRoom["doorSide"];
+        const areaNum = Math.max(3, Math.min(250, Math.round(Number(r.areaSqm) || 12)));
+        return {
+          name: String(r.name || kind).trim().slice(0, 28),
+          areaSqm: areaNum,
+          kind,
+          x,
+          y,
+          w,
+          h,
+          doorSide,
+        };
+      })
+      .slice(0, 14);
+
+    if (rooms.length === 0) {
+      throw new Error("No rooms planned.");
+    }
+
+    const modern = params.planStyle === "modern";
+    const fillMap: Record<PlannedRoom["kind"], string> = {
+      bedroom: modern ? "#fdf6ec" : "#f8f5f0",
+      salon: "#fafaf9",
+      hall: "#f8fafc",
+      kitchen: modern ? "#eef6ff" : "#f1f5f9",
+      bath: modern ? "#e0f2fe" : "#f1f5f9",
+      courtyard: modern ? "#ecfdf5" : "#f8fafc",
+      garage: "#e2e8f0",
+    };
+
+    const lines: string[] = [];
+    lines.push(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 850" width="1000" height="850" font-family="Tahoma, Arial, sans-serif">`
+    );
+    lines.push(`<rect x="0" y="0" width="1000" height="850" fill="#ffffff"/>`);
+    lines.push(
+      `<rect x="14" y="14" width="972" height="822" fill="none" stroke="#cbd5e1" stroke-width="1.5"/>`
+    );
+
+    // Subtle CAD footprint backdrop
+    lines.push(
+      `<rect x="${PX}" y="${PY}" width="${PW}" height="${PH}" fill="#f8fafc" stroke="none"/>`
+    );
+
+    // Room fills & interior walls
+    for (const r of rooms) {
+      lines.push(
+        `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="${fillMap[r.kind]}" stroke="#334155" stroke-width="5"/>`
+      );
+    }
+
+    // Minimal fast geometric furniture (<rect>, <circle>, <line>)
+    for (const r of rooms) {
+      if (r.w < 95 || r.h < 85) continue;
+      if (r.kind === "bedroom") {
+        const bw = Math.min(76, Math.max(46, Math.round(r.w * 0.34)));
+        const bh = Math.min(92, Math.max(58, Math.round(r.h * 0.44)));
+        const bx = r.x + 14;
+        const by = r.y + 14;
+        lines.push(
+          `<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="4" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>` +
+            `<rect x="${bx + 5}" y="${by + 5}" width="${Math.round(bw / 2) - 7}" height="14" rx="2" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>` +
+            `<rect x="${bx + Math.round(bw / 2) + 2}" y="${by + 5}" width="${Math.round(bw / 2) - 7}" height="14" rx="2" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>`
+        );
+      } else if (r.kind === "salon") {
+        const sx = r.x + 16;
+        const sy = r.y + 16;
+        const sw = Math.min(130, r.w - 32);
+        lines.push(
+          `<rect x="${sx}" y="${sy}" width="${sw}" height="24" rx="4" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>` +
+            `<rect x="${sx}" y="${sy + 24}" width="24" height="${Math.min(70, r.h - 56)}" rx="4" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>` +
+            `<rect x="${sx + 38}" y="${sy + 36}" width="${Math.max(30, sw - 54)}" height="24" rx="3" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1"/>`
+        );
+      } else if (r.kind === "kitchen") {
+        const kw = Math.min(r.w - 24, 150);
+        lines.push(
+          `<rect x="${r.x + 12}" y="${r.y + 12}" width="${kw}" height="26" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>` +
+            `<circle cx="${r.x + 32}" cy="${r.y + 25}" r="7" fill="#bae6fd" stroke="#0284c7" stroke-width="1.2"/>` +
+            `<circle cx="${r.x + kw - 26}" cy="${r.y + 20}" r="3.5" fill="none" stroke="#334155" stroke-width="1.2"/>` +
+            `<circle cx="${r.x + kw - 14}" cy="${r.y + 20}" r="3.5" fill="none" stroke="#334155" stroke-width="1.2"/>` +
+            `<circle cx="${r.x + kw - 26}" cy="${r.y + 30}" r="3.5" fill="none" stroke="#334155" stroke-width="1.2"/>` +
+            `<circle cx="${r.x + kw - 14}" cy="${r.y + 30}" r="3.5" fill="none" stroke="#334155" stroke-width="1.2"/>`
+        );
+      } else if (r.kind === "bath") {
+        lines.push(
+          `<rect x="${r.x + 12}" y="${r.y + 12}" width="26" height="16" rx="2" fill="#ffffff" stroke="#64748b" stroke-width="1.2"/>` +
+            `<circle cx="${r.x + 25}" cy="${r.y + 35}" r="9" fill="#ffffff" stroke="#64748b" stroke-width="1.2"/>` +
+            `<circle cx="${r.x + r.w - 24}" cy="${r.y + 24}" r="10" fill="#bae6fd" stroke="#0284c7" stroke-width="1.2"/>`
+        );
+      } else if (r.kind === "garage") {
+        const cw = Math.min(86, Math.round(r.w * 0.44));
+        const ch = Math.min(148, Math.round(r.h * 0.56));
+        const cx = r.x + Math.round((r.w - cw) / 2);
+        const cy = r.y + Math.round((r.h - ch) / 2) - 8;
+        lines.push(
+          `<rect x="${cx}" y="${cy}" width="${cw}" height="${ch}" rx="12" fill="#ffffff" stroke="#334155" stroke-width="2"/>` +
+            `<rect x="${cx + 10}" y="${cy + 26}" width="${cw - 20}" height="${Math.round(ch * 0.45)}" rx="6" fill="#e2e8f0" stroke="#64748b" stroke-width="1.2"/>` +
+            `<line x1="${r.x + 18}" y1="${r.y + r.h}" x2="${r.x + r.w - 18}" y2="${r.y + r.h}" stroke="#f8fafc" stroke-width="10"/>` +
+            `<line x1="${r.x + 18}" y1="${r.y + r.h}" x2="${r.x + r.w - 18}" y2="${r.y + r.h}" stroke="#0284c7" stroke-width="3" stroke-dasharray="10 6"/>`
+        );
+      } else if (r.kind === "courtyard") {
+        lines.push(
+          `<circle cx="${r.x + 26}" cy="${r.y + 26}" r="12" fill="#22c55e" fill-opacity="0.85" stroke="#15803d" stroke-width="1.5"/>` +
+            `<circle cx="${r.x + r.w - 26}" cy="${r.y + 26}" r="10" fill="#22c55e" fill-opacity="0.85" stroke="#15803d" stroke-width="1.5"/>`
+        );
+      }
+    }
+
+    // Thick structural exterior perimeter + concrete corner columns
+    lines.push(
+      `<rect x="${PX}" y="${PY}" width="${PW}" height="${PH}" fill="none" stroke="#1e293b" stroke-width="10"/>`
+    );
+    const cols: Array<[number, number]> = [
+      [PX - 8, PY - 8],
+      [MAX_X - 8, PY - 8],
+      [PX - 8, MAX_Y - 8],
+      [MAX_X - 8, MAX_Y - 8],
+      [Math.round(PX + PW / 2) - 7, PY - 7],
+      [PX - 7, Math.round(PY + PH / 2) - 7],
+      [MAX_X - 7, Math.round(PY + PH / 2) - 7],
+    ];
+    for (const [cx, cy] of cols) {
+      lines.push(`<rect x="${cx}" y="${cy}" width="16" height="16" fill="#0f172a"/>`);
+    }
+
+    // Glazed windows on exterior walls (excluding garage/entrance bottom wall gap)
+    for (const r of rooms) {
+      if (r.kind === "garage" || r.kind === "courtyard" || r.kind === "hall") continue;
+      if (r.y <= PY + 4 && r.w >= 90) {
+        const wx = r.x + Math.round(r.w / 2) - 24;
+        lines.push(
+          `<rect x="${wx}" y="${PY - 4}" width="48" height="8" fill="#bae6fd" stroke="#0284c7" stroke-width="1.5"/>`
+        );
+      } else if (r.x <= PX + 4 && r.h >= 90) {
+        const wy = r.y + Math.round(r.h / 2) - 24;
+        lines.push(
+          `<rect x="${PX - 4}" y="${wy}" width="8" height="48" fill="#bae6fd" stroke="#0284c7" stroke-width="1.5"/>`
+        );
+      } else if (r.x + r.w >= MAX_X - 4 && r.h >= 90) {
+        const wy = r.y + Math.round(r.h / 2) - 24;
+        lines.push(
+          `<rect x="${MAX_X - 4}" y="${wy}" width="8" height="48" fill="#bae6fd" stroke="#0284c7" stroke-width="1.5"/>`
+        );
+      }
+    }
+
+    // Interior doors with wall gaps + swing arcs
+    const dLen = 30;
+    for (const r of rooms) {
+      if (r.doorSide === "none") continue;
+      const onTop = r.y <= PY + 4 && r.doorSide === "top";
+      const onBottom = r.y + r.h >= MAX_Y - 4 && r.doorSide === "bottom";
+      const onLeft = r.x <= PX + 4 && r.doorSide === "left";
+      const onRight = r.x + r.w >= MAX_X - 4 && r.doorSide === "right";
+      if (onTop || onBottom || onLeft || onRight) continue;
+
+      if (r.doorSide === "top" || r.doorSide === "bottom") {
+        const dy = r.doorSide === "top" ? r.y : r.y + r.h;
+        const dx = r.x + Math.round(r.w / 2) - Math.round(dLen / 2);
+        const dir = r.doorSide === "top" ? 1 : -1;
+        lines.push(
+          `<line x1="${dx}" y1="${dy}" x2="${dx + dLen}" y2="${dy}" stroke="#ffffff" stroke-width="7"/>` +
+            `<line x1="${dx}" y1="${dy}" x2="${dx}" y2="${dy + dLen * dir}" stroke="#1e293b" stroke-width="2.2"/>` +
+            `<path d="M ${dx} ${dy + dLen * dir} A ${dLen} ${dLen} 0 0 ${dir > 0 ? 0 : 1} ${dx + dLen} ${dy}" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4 3"/>`
+        );
+      } else {
+        const dx = r.doorSide === "left" ? r.x : r.x + r.w;
+        const dy = r.y + Math.round(r.h / 2) - Math.round(dLen / 2);
+        const dir = r.doorSide === "left" ? 1 : -1;
+        lines.push(
+          `<line x1="${dx}" y1="${dy}" x2="${dx}" y2="${dy + dLen}" stroke="#ffffff" stroke-width="7"/>` +
+            `<line x1="${dx}" y1="${dy}" x2="${dx + dLen * dir}" y2="${dy}" stroke="#1e293b" stroke-width="2.2"/>` +
+            `<path d="M ${dx + dLen * dir} ${dy} A ${dLen} ${dLen} 0 0 ${dir > 0 ? 1 : 0} ${dx} ${dy + dLen}" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4 3"/>`
+        );
+      }
+    }
+
+    // Mandatory Main Entrance Door on bottom front wall (y = MAX_Y) with 2 steps, arrow & label
+    const garageRoom = rooms.find((r) => r.kind === "garage" && r.y + r.h >= MAX_Y - 10);
+    let entX = Math.max(130, Math.min(870, Math.round(Number(params.entranceX) || 500)));
+    if (garageRoom && entX >= garageRoom.x - 20 && entX <= garageRoom.x + garageRoom.w + 20) {
+      entX = garageRoom.x > 450 ? Math.max(150, garageRoom.x - 75) : Math.min(850, garageRoom.x + garageRoom.w + 75);
+    }
+    lines.push(
+      `<line x1="${entX - 30}" y1="${MAX_Y}" x2="${entX + 30}" y2="${MAX_Y}" stroke="#ffffff" stroke-width="12"/>` +
+        `<line x1="${entX - 30}" y1="${MAX_Y}" x2="${entX - 30}" y2="${MAX_Y - 30}" stroke="#0f172a" stroke-width="2.5"/>` +
+        `<line x1="${entX + 30}" y1="${MAX_Y}" x2="${entX + 30}" y2="${MAX_Y - 30}" stroke="#0f172a" stroke-width="2.5"/>` +
+        `<path d="M ${entX - 30} ${MAX_Y - 30} A 30 30 0 0 1 ${entX} ${MAX_Y}" fill="none" stroke="#475569" stroke-width="1.3" stroke-dasharray="4 3"/>` +
+        `<path d="M ${entX + 30} ${MAX_Y - 30} A 30 30 0 0 0 ${entX} ${MAX_Y}" fill="none" stroke="#475569" stroke-width="1.3" stroke-dasharray="4 3"/>` +
+        `<rect x="${entX - 34}" y="${MAX_Y + 4}" width="68" height="7" fill="#e2e8f0" stroke="#475569" stroke-width="1.2"/>` +
+        `<rect x="${entX - 38}" y="${MAX_Y + 11}" width="76" height="7" fill="#f1f5f9" stroke="#475569" stroke-width="1.2"/>` +
+        `<line x1="${entX}" y1="${MAX_Y + 26}" x2="${entX}" y2="${MAX_Y - 12}" stroke="#15803d" stroke-width="2.5"/>` +
+        `<polygon points="${entX},${MAX_Y - 18} ${entX - 5},${MAX_Y - 8} ${entX + 5},${MAX_Y - 8}" fill="#15803d"/>` +
+        `<rect x="${entX - 54}" y="${MAX_Y + 26}" width="108" height="22" rx="6" fill="#ecfdf5" stroke="#16a34a" stroke-width="1.2"/>` +
+        `<text x="${entX}" y="${MAX_Y + 41}" text-anchor="middle" font-size="12" font-weight="700" fill="#166534">${escapeSvgText(params.entranceText)}</text>`
+    );
+
+    // Crisp Room Name & Area pill badges centered in each room
+    const sqmSuffix = params.lang2 === "ar" ? "م²" : "m²";
+    for (const r of rooms) {
+      const cx = Math.round(r.x + r.w / 2);
+      const cy = Math.round(r.y + r.h / 2);
+      const pillW = Math.min(r.w - 14, Math.max(82, r.name.length * 7.5 + 24));
+      lines.push(
+        `<rect x="${cx - Math.round(pillW / 2)}" y="${cy - 18}" width="${pillW}" height="36" rx="6" fill="#ffffff" fill-opacity="0.93" stroke="#cbd5e1" stroke-width="1"/>` +
+          `<text x="${cx}" y="${cy - 2}" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">${escapeSvgText(r.name)}</text>` +
+          `<text x="${cx}" y="${cy + 13}" text-anchor="middle" font-size="11" fill="#475569">${r.areaSqm} ${sqmSuffix}</text>`
+      );
+    }
+
+    // Outer dimension lines + North Compass + Title Block
+    lines.push(
+      `<line x1="${PX}" y1="42" x2="${MAX_X}" y2="42" stroke="#475569" stroke-width="1.2"/>` +
+        `<line x1="${PX}" y1="36" x2="${PX}" y2="48" stroke="#475569" stroke-width="1.2"/>` +
+        `<line x1="${MAX_X}" y1="36" x2="${MAX_X}" y2="48" stroke="#475569" stroke-width="1.2"/>` +
+        `<text x="500" y="36" text-anchor="middle" font-size="13" font-weight="700" fill="#1e293b">${escapeSvgText(params.dimsLabel)}</text>`
+    );
+
+    lines.push(
+      `<circle cx="944" cy="42" r="18" fill="#ffffff" stroke="#1e293b" stroke-width="1.5"/>` +
+        `<polygon points="944,27 939,40 949,40" fill="#1e293b"/>` +
+        `<text x="944" y="54" text-anchor="middle" font-size="11" font-weight="700" fill="#1e293b">N</text>`
+    );
+
+    const scaleText =
+      params.lang2 === "ar"
+        ? `مقياس 1:100 • ${rooms.length} فراغات`
+        : params.lang2 === "fr"
+        ? `Échelle 1:100 • ${rooms.length} zones`
+        : `Scale 1:100 • ${rooms.length} spaces`;
+    lines.push(
+      `<rect x="655" y="756" width="305" height="62" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.5"/>` +
+        `<text x="807" y="781" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">${escapeSvgText(params.dimsLabel)}</text>` +
+        `<text x="807" y="803" text-anchor="middle" font-size="11" fill="#475569">${escapeSvgText(scaleText)}</text>`
+    );
+
+    lines.push(`</svg>`);
+    return lines.join("\n");
+  }
+
+  // 1c. Ultra-Fast Luxury AutoCAD/ArchiCAD 2D Architectural SVG Floor Plan Designer ("مهندس المخططات")
+  app.post("/api/floor-plan", async (req, res) => {
+    let timedOut = false;
+    try {
+      const { dimensions, rooms, customLayout, style, targetLanguage, language, sketchImage } =
+        req.body as {
+          dimensions?: string;
+          rooms?: string;
+          customLayout?: string;
+          style?: "bw" | "modern";
+          targetLanguage?: string;
+          language?: string;
+          sketchImage?: {
+            mimeType?: string;
+            base64?: string;
+          };
+        };
+
+      const cleanDims = String(dimensions || "").trim();
+      const cleanRooms = String(rooms || "").trim();
+      const cleanCustom = String(customLayout || "").trim();
+      const rawSketchBase64 = String(sketchImage?.base64 || "")
+        .replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, "")
+        .trim();
+      const cleanSketchMime = String(sketchImage?.mimeType || "image/jpeg").startsWith("image/")
+        ? String(sketchImage?.mimeType || "image/jpeg")
+        : "image/jpeg";
+      const hasSketch = rawSketchBase64.length > 64;
+
+      if (!hasSketch && (!cleanDims || !cleanRooms)) {
+        return res
+          .status(400)
+          .json({ error: "Please upload a sketch or provide plot dimensions and required rooms." });
+      }
+
+      const planStyle = style === "modern" ? "modern" : "bw";
+      const lang2 = (targetLanguage || language || "ar").trim().slice(0, 2).toLowerCase();
+      const langNames: Record<string, string> = {
+        ar: "Arabic",
+        en: "English",
+        fr: "French",
+        es: "Spanish",
+        de: "German",
+        it: "Italian",
+        pt: "Portuguese",
+        ru: "Russian",
+        ja: "Japanese",
+        ko: "Korean",
+        zh: "Chinese",
+        tr: "Turkish",
+        hi: "Hindi",
+        ur: "Urdu",
+        fa: "Persian",
+        id: "Indonesian",
+      };
+      const responseLanguage = langNames[lang2] || "Arabic";
+      const entranceText =
+        lang2 === "ar"
+          ? "مدخل رئيسي"
+          : lang2 === "fr"
+          ? "Entrée Principale"
+          : "Main Entrance";
+
+      const fallbackDimsLabel =
+        cleanDims || (lang2 === "ar" ? "حسب الكروكي" : lang2 === "fr" ? "Selon croquis" : "Per Sketch");
+
+      const systemInstruction = hasSketch
+        ? `أنت مهندس معماري خبير. انظر بدقة إلى الرسم اليدوي (الكروكي) المرسوم بالقلم في الصورة المرفقة:
+1. اقرأ كل كلمة أو رقم مكتوب بخط اليد على الورقة (مثل: صالون، مطبخ، غرفة، حمام، حوش/فناء، كراج، باب، أو الأبعاد بالأمتار).
+2. حافظ على نفس التوزيع الهندسي ومواقع الغرف والأبواب والكراجات تماماً كما رسمها المستخدم بيده في الورقة (يمين، يسار، وسط، أمام، خلف) دون إعادة ترتيب عشوائية.
+3. أعد تحويل هذا الكروكي اليدوي إلى تقسيم معماري نظيف ومستقيم بحيث يُرسم كمخطط هندسي فخم بجدران مستقيمة مزدوجة، أبواب بأقواس فتح، نوافذ، وتسميات واضحة ومنظمة داخل كل غرفة دون تداخل.
+
+Canvas coordinates (building footprint x=75..925, width=850, y=65..695, height=630):
+- Map the sketch directly: LEFT on paper = x 75..360 | CENTER on paper = x 360..640 | RIGHT on paper = x 640..925.
+- TOP/BACK on paper = y 65..310 | BOTTOM/FRONT on paper = y 440..695.
+- Tile the 850x630 rectangle cleanly with non-overlapping room rects touching their neighbors.
+- detectedDims: exact plot dimensions read from the sketch (e.g. "12×15 متر"), or "${cleanDims || ""}" if not written on paper.
+- entranceX: horizontal center (130..870) of the Main Entrance door drawn on the front/bottom edge (default 500 if centered or unclear).
+- Map room kinds accurately ("bedroom", "salon", "kitchen", "bath", "garage", "courtyard", "hall") and pick doorSide ("top"|"bottom"|"left"|"right"|"none") matching the door openings drawn on the sketch (avoid trapped rooms and avoid bathroom opening into kitchen).
+- If user provided optional notes below, apply them alongside the sketch.
+- Output ALL room names, detectedDims, and advice strictly in ${responseLanguage}.
+
+Output ONLY valid raw compact JSON (zero Markdown fences, zero extra commentary):
+{"detectedDims":"12×12 متر","entranceX":500,"rooms":[{"name":"...","areaSqm":16,"kind":"bedroom|salon|kitchen|bath|garage|courtyard|hall","x":75,"y":65,"w":285,"h":210,"doorSide":"top|bottom|left|right|none"}],"advice":"One concise plain-text engineering sentence in ${responseLanguage} confirming the converted sketch layout without Markdown symbols."}`
+        : `You are a Principal Architectural Space Planner.
+Partition the rectangular building footprint (x=75..925, width=850, y=65..695, height=630) into clean, non-overlapping rectangles that 100% tile the 850x630 footprint (every room touches its neighbors with zero overlaps and zero gaps).
+
+TOP PRIORITY — LITERAL USER PLACEMENT & DIRECTIONS (NON-NEGOTIABLE):
+Obey EVERY position and orientation in Custom Layout ("${cleanCustom || "None"}") OR Room Description ("${cleanRooms}") verbatim:
+- LEFT (يسار / gauche) = x 75..360 | CENTER (وسط / centre) = x 360..640 | RIGHT (يمين / droite) = x 640..925.
+- FRONT / BOTTOM (أمام / أمامي / واجهة) = y 440..695 | BACK / TOP (خلف / خلفي) = y 65..310.
+- entranceX: horizontal center (130..870) of Main Entrance door on bottom front wall y=695 (e.g. 500 if "في الوسط" / center requested; or clear front zone beside Title Block/Garage).
+- Garage: If "كراج" is requested left or right, put kind="garage" on THAT EXACT side at the front (e.g. y ~ 380..695, ~20-30% of footprint), NOT blocking the rest of the rooms.
+- Rooms & Courtyard: Put Kitchen, Courtyard/Housh, Salon, and Bedrooms in the exact front/back/left/right relation requested.
+- Circulation: Include a corridor/hall ("ممر توزيع", kind="hall") when helpful so EVERY bedroom, bath, kitchen, courtyard opens via doorSide into a hall/salon/corridor (NO trapped rooms, NO bath opening directly into kitchen).
+- Room labels in ${responseLanguage}; areaSqm realistic and proportional to "${cleanDims}".
+
+Output ONLY valid raw compact JSON (zero Markdown fences, zero extra commentary):
+{"detectedDims":"${cleanDims}","entranceX":500,"rooms":[{"name":"...","areaSqm":16,"kind":"bedroom|salon|kitchen|bath|garage|courtyard|hall","x":75,"y":65,"w":285,"h":210,"doorSide":"top|bottom|left|right|none"}],"advice":"One concise plain-text engineering sentence in ${responseLanguage} without Markdown symbols."}`;
+
+      const userPromptText = hasSketch
+        ? `Convert the attached hand-drawn floor plan sketch into clean architectural JSON preserving EVERY room name, handwritten dimension, door side, garage position, and exact left/center/right/front/back layout.
+Optional user plot dimensions override/hint: ${cleanDims || "Read from the sketch image"}
+Optional user room notes: ${cleanRooms || "Read from the sketch image"}
+Optional custom placement notes: ${cleanCustom || "Follow the sketch literally"}
+Output ALL room names, detectedDims, and advice strictly in ${responseLanguage}.`
+        : `Plot Dimensions: ${cleanDims}
+Required Rooms & Facilities: ${cleanRooms}
+Custom Layout & Exact Positions (MUST FOLLOW LITERALLY): ${cleanCustom || "Standard functional zoning with Main Entrance on front facade."}
+Output ALL room names and advice strictly in ${responseLanguage}.`;
+
+      const parsePlanJson = (raw: string) => {
+        const cleaned = (raw || "")
+          .replace(/```(?:json)?/gi, "")
+          .replace(/```/g, "")
+          .trim();
+        const start = cleaned.indexOf("{");
+        const end = cleaned.lastIndexOf("}");
+        if (start === -1 || end <= start) {
+          throw new Error("Invalid floor plan JSON response.");
+        }
+        return JSON.parse(cleaned.slice(start, end + 1)) as {
+          detectedDims?: string;
+          entranceX?: number;
+          rooms?: PlannedRoom[];
+          advice?: string;
+        };
+      };
+
+      const withStepTimeout = <T,>(promise: Promise<T>, ms: number, label: string): Promise<T> =>
+        Promise.race([
+          promise,
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms)
+          ),
+        ]);
+
+      const buildResultFromParsed = (
+        parsed: {
+          detectedDims?: string;
+          entranceX?: number;
+          rooms?: PlannedRoom[];
+          advice?: string;
+        },
+        modelName: string
+      ) => {
+        const resolvedDims =
+          cleanDims || String(parsed.detectedDims || "").trim() || fallbackDimsLabel;
+        const svg = renderArchitecturalSvgFromPlan({
+          entranceX: Number(parsed.entranceX) || 500,
+          rooms: parsed.rooms || [],
+          planStyle,
+          dimsLabel: resolvedDims,
+          entranceText,
+          lang2,
+        });
+        return {
+          svg,
+          advice: cleanText(String(parsed.advice || "")).trim(),
+          model: modelName,
+          detectedDims: resolvedDims,
+        };
+      };
+
+      const generateContents = hasSketch
+        ? [
+            {
+              inlineData: {
+                mimeType: cleanSketchMime,
+                data: rawSketchBase64,
+              },
+            },
+            { text: userPromptText },
+          ]
+        : userPromptText;
+
+      const interactionsInput = hasSketch
+        ? [
+            {
+              type: "image" as const,
+              mime_type: cleanSketchMime,
+              data: rawSketchBase64,
+            },
+            {
+              type: "text" as const,
+              text: userPromptText,
+            },
+          ]
+        : userPromptText;
+
+      const floorPlanPromise = (async () => {
+        // 1. Sub-5s zero-thinking models (thinkingBudget: 0) -> renders floor plan in ~2-6s total
+        for (const fastModel of ["gemini-3-flash-preview", "gemini-3.1-flash-lite"]) {
+          if (timedOut) break;
+          try {
+            const fastResp = await withStepTimeout(
+              ai.models.generateContent({
+                model: fastModel,
+                contents: generateContents,
+                config: {
+                  systemInstruction,
+                  temperature: 0.1,
+                  maxOutputTokens: 1600,
+                  thinkingConfig: { thinkingBudget: 0 },
+                } as any,
+              }),
+              hasSketch ? 12000 : 8500,
+              fastModel
+            );
+            const parsed = parsePlanJson(fastResp.text || "");
+            return buildResultFromParsed(parsed, fastModel);
+          } catch (err) {
+            console.warn(
+              `[floor-plan] ${fastModel} fast planner fallback:`,
+              err instanceof Error ? err.message : err
+            );
+          }
+        }
+
+        // 2. Fallback: structured JSON via interactions (3.5-flash-lite, then gemini-helium)
+        let lastFallbackErr: unknown = null;
+        for (const fallbackModel of ["gemini-3.5-flash-lite", "gemini-helium"]) {
+          if (timedOut) break;
+          try {
+            const interaction = await withStepTimeout(
+              ai.interactions.create({
+                model: fallbackModel,
+                input: interactionsInput,
+                system_instruction: systemInstruction,
+                generation_config: {
+                  thinking_level: "minimal",
+                  temperature: 0.1,
+                  max_output_tokens: 1600,
+                },
+                response_format: {
+                  type: "text",
+                  mime_type: "application/json",
+                  schema: {
+                    type: "object",
+                    properties: {
+                      detectedDims: { type: "string" },
+                      entranceX: { type: "number" },
+                      rooms: {
+                        type: "array",
+                        items: {
+                          type: "object",
+                          properties: {
+                            name: { type: "string" },
+                            areaSqm: { type: "number" },
+                            kind: {
+                              type: "string",
+                              enum: [
+                                "bedroom",
+                                "salon",
+                                "kitchen",
+                                "bath",
+                                "garage",
+                                "courtyard",
+                                "hall",
+                              ],
+                            },
+                            x: { type: "number" },
+                            y: { type: "number" },
+                            w: { type: "number" },
+                            h: { type: "number" },
+                            doorSide: {
+                              type: "string",
+                              enum: ["top", "bottom", "left", "right", "none"],
+                            },
+                          },
+                          required: ["name", "areaSqm", "kind", "x", "y", "w", "h", "doorSide"],
+                        },
+                      },
+                      advice: { type: "string" },
+                    },
+                    required: ["entranceX", "rooms", "advice"],
+                  },
+                },
+                store: false,
+              }),
+              16000,
+              fallbackModel
+            );
+            const parsedFallback = parsePlanJson(interaction.output_text || "");
+            return buildResultFromParsed(parsedFallback, fallbackModel);
+          } catch (fbErr) {
+            lastFallbackErr = fbErr;
+            console.warn(
+              `[floor-plan] ${fallbackModel} fallback failed:`,
+              fbErr instanceof Error ? fbErr.message : fbErr
+            );
+          }
+        }
+        throw lastFallbackErr || new Error("Floor plan generation failed.");
+      })();
+
+      const result = await Promise.race([
+        floorPlanPromise,
+        new Promise<never>((_, reject) =>
+          setTimeout(() => {
+            timedOut = true;
+            reject(new Error("Floor plan generation timed out."));
+          }, 38000)
+        ),
+      ]);
+
+      return res.json(result);
+    } catch (err) {
+      const { status, message } = formatApiError(err, timedOut);
+      return res.status(status).json({ error: message });
+    }
+  });
+
+  // 1d. Global Recipe Chef Encyclopedia ("شيف الوصفات") — Text + TikTok/YouTube Screenshot Vision
+  app.post("/api/recipe-chef", async (req, res) => {
+    let timedOut = false;
+    try {
+      const { query, servings, targetLanguage, language, dishImage } = req.body as {
+        query?: string;
+        servings?: number;
+        targetLanguage?: string;
+        language?: string;
+        dishImage?: {
+          mimeType?: string;
+          base64?: string;
+        };
+      };
+
+      const cleanQuery = String(query || "").trim();
+      const rawImageBase64 = String(dishImage?.base64 || "")
+        .replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, "")
+        .trim();
+      const cleanImageMime = String(dishImage?.mimeType || "image/jpeg").startsWith("image/")
+        ? String(dishImage?.mimeType || "image/jpeg")
+        : "image/jpeg";
+      const hasImage = rawImageBase64.length > 64;
+
+      if (!hasImage && !cleanQuery) {
+        return res
+          .status(400)
+          .json({ error: "Please upload a dish photo or provide a recipe name." });
+      }
+
+      const safeServings = Math.max(1, Math.min(20, Math.round(Number(servings) || 4)));
+      const lang2 = (targetLanguage || language || "ar").trim().slice(0, 2).toLowerCase();
+      const langNames: Record<string, string> = {
+        ar: "Arabic",
+        en: "English",
+        fr: "French",
+        es: "Spanish",
+        de: "German",
+        it: "Italian",
+        pt: "Portuguese",
+        ru: "Russian",
+        ja: "Japanese",
+        ko: "Korean",
+        zh: "Chinese",
+        tr: "Turkish",
+        hi: "Hindi",
+        ur: "Urdu",
+        fa: "Persian",
+        id: "Indonesian",
+      };
+      const responseLanguage = langNames[lang2] || "Arabic";
+
+      const systemInstruction = `أنت أعظم شيف عالمي موسوعي، تحفظ عن ظهر قلب جميع الأطباق والحلويات الحديثة والتقليدية في العالم (المطبخ الجزائري والمغاربي، المشرقي والخليجي، التركي، الإيطالي، الفرنسي، الآسيوي، والحلويات الشرقية والغربية).
+- إذا أرسل المستخدم صورة طبق أو حلوى: تعرف بدقة على اسم الأكلة من مظهرها، واذكر اسمها للمستخدم، ثم استخرج مكوناتها الدقيقة وطريقة تحضيرها الأصلية.
+- إذا كتب المستخدم اسم الأكلة أو الحلوى: أعطه الوصفة على أصولها الحقيقية 100% بدون أي خطأ.
+- أسلوب الشرح: اكتب المقادير بالملاعق والأكواب البسيطة الموجودة في كل بيت (مثل: حط ملعقتين كبار زيت، 3 ملاعق سكر، كأس فرينة/دقيق...) حسب عدد الأشخاص المختار (${safeServings} أشخاص)، ثم اشرح طريقة الطبخ خطوة بخطوة بلهجة بسيطة ومباشرة كأنك تطبخ معه في المطبخ حتى النهاية.
+
+OUTPUT RULES:
+- Respond strictly in ${responseLanguage}.
+- Scale ALL ingredient quantities accurately for ${safeServings} servings.
+- Use clean plain text with zero Markdown symbols (*, **, #, _, \`, ~).
+- Provide 6 to 12 concise, practical ingredients and 5 to 9 clear, numbered-free action step strings (suitable for huge one-step-at-a-time cooking cards).
+- Output ONLY valid raw JSON matching this exact structure (no markdown fences, no extra prose):
+{"dishName":"...","cuisine":"...","prepTime":"15 min","cookTime":"30 min","servings":${safeServings},"identifiedFromPhoto":${hasImage ? "true" : "false"},"ingredients":["..."],"steps":["..."],"chefTip":"..."}`;
+
+      const userPromptText = hasImage
+        ? `Identify this exact dish or dessert from the photo (could be a TikTok/YouTube screenshot or home photo), scale every household measurement for ${safeServings} servings, and return the authentic recipe in ${responseLanguage}.${cleanQuery ? `\nAdditional user hint: ${cleanQuery}` : ""}`
+        : `Give me the 100% authentic original recipe for "${cleanQuery}" scaled for ${safeServings} servings using simple household spoon and cup measurements, in ${responseLanguage}.`;
+
+      const parseRecipeJson = (raw: string) => {
+        const cleaned = (raw || "")
+          .replace(/```(?:json)?/gi, "")
+          .replace(/```/g, "")
+          .trim();
+        const start = cleaned.indexOf("{");
+        const end = cleaned.lastIndexOf("}");
+        if (start === -1 || end <= start) {
+          throw new Error("Invalid recipe JSON response.");
+        }
+        const parsed = JSON.parse(cleaned.slice(start, end + 1)) as {
+          dishName?: string;
+          cuisine?: string;
+          prepTime?: string;
+          cookTime?: string;
+          servings?: number;
+          identifiedFromPhoto?: boolean;
+          ingredients?: unknown[];
+          steps?: unknown[];
+          chefTip?: string;
+        };
+        const dishName = cleanText(String(parsed.dishName || "")).trim();
+        const ingredients = Array.isArray(parsed.ingredients)
+          ? parsed.ingredients.map((i) => cleanText(String(i || "")).trim()).filter(Boolean)
+          : [];
+        const steps = Array.isArray(parsed.steps)
+          ? parsed.steps
+              .map((s) => cleanText(String(s || "")).replace(/^\d+[\.\-\)]\s*/, "").trim())
+              .filter(Boolean)
+          : [];
+        if (!dishName || ingredients.length === 0 || steps.length === 0) {
+          throw new Error("Incomplete recipe returned.");
+        }
+        return {
+          dishName,
+          cuisine: cleanText(String(parsed.cuisine || "")).trim(),
+          prepTime: cleanText(String(parsed.prepTime || "")).trim(),
+          cookTime: cleanText(String(parsed.cookTime || "")).trim(),
+          servings: Number(parsed.servings) || safeServings,
+          identifiedFromPhoto: hasImage,
+          ingredients,
+          steps,
+          chefTip: cleanText(String(parsed.chefTip || "")).trim(),
+        };
+      };
+
+      const withStepTimeout = <T,>(promise: Promise<T>, ms: number, label: string): Promise<T> =>
+        Promise.race([
+          promise,
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms)
+          ),
+        ]);
+
+      const generateContents = hasImage
+        ? [
+            {
+              inlineData: {
+                mimeType: cleanImageMime,
+                data: rawImageBase64,
+              },
+            },
+            { text: userPromptText },
+          ]
+        : userPromptText;
+
+      const interactionsInput = hasImage
+        ? [
+            {
+              type: "image" as const,
+              mime_type: cleanImageMime,
+              data: rawImageBase64,
+            },
+            {
+              type: "text" as const,
+              text: userPromptText,
+            },
+          ]
+        : userPromptText;
+
+      const chefPromise = (async () => {
+        // 1. Fast accurate zero-thinking models (temperature: 0.1)
+        for (const fastModel of ["gemini-3-flash-preview", "gemini-3.1-flash-lite"]) {
+          if (timedOut) break;
+          try {
+            const resp = await withStepTimeout(
+              ai.models.generateContent({
+                model: fastModel,
+                contents: generateContents,
+                config: {
+                  systemInstruction,
+                  temperature: 0.1,
+                  maxOutputTokens: 2048,
+                  thinkingConfig: { thinkingBudget: 0 },
+                } as any,
+              }),
+              hasImage ? 14000 : 10000,
+              fastModel
+            );
+            const recipe = parseRecipeJson(resp.text || "");
+            return { ...recipe, model: fastModel };
+          } catch (err) {
+            console.warn(
+              `[recipe-chef] ${fastModel} fallback:`,
+              err instanceof Error ? err.message : err
+            );
+          }
+        }
+
+        // 2. Fallback: structured JSON via interactions
+        let lastFallbackErr: unknown = null;
+        for (const fallbackModel of ["gemini-3.5-flash-lite", "gemini-helium"]) {
+          if (timedOut) break;
+          try {
+            const interaction = await withStepTimeout(
+              ai.interactions.create({
+                model: fallbackModel,
+                input: interactionsInput,
+                system_instruction: systemInstruction,
+                generation_config: {
+                  thinking_level: "minimal",
+                  temperature: 0.1,
+                  max_output_tokens: 2048,
+                },
+                response_format: {
+                  type: "text",
+                  mime_type: "application/json",
+                  schema: {
+                    type: "object",
+                    properties: {
+                      dishName: { type: "string" },
+                      cuisine: { type: "string" },
+                      prepTime: { type: "string" },
+                      cookTime: { type: "string" },
+                      servings: { type: "number" },
+                      identifiedFromPhoto: { type: "boolean" },
+                      ingredients: { type: "array", items: { type: "string" } },
+                      steps: { type: "array", items: { type: "string" } },
+                      chefTip: { type: "string" },
+                    },
+                    required: ["dishName", "ingredients", "steps"],
+                  },
+                },
+                store: false,
+              }),
+              16000,
+              fallbackModel
+            );
+            const recipe = parseRecipeJson(interaction.output_text || "");
+            return { ...recipe, model: fallbackModel };
+          } catch (fbErr) {
+            lastFallbackErr = fbErr;
+          }
+        }
+        throw lastFallbackErr || new Error("Recipe generation failed.");
+      })();
+
+      const result = await Promise.race([
+        chefPromise,
+        new Promise<never>((_, reject) =>
+          setTimeout(() => {
+            timedOut = true;
+            reject(new Error("Recipe request timed out."));
+          }, 35000)
+        ),
+      ]);
+
+      return res.json(result);
+    } catch (err) {
+      const { status, message } = formatApiError(err, timedOut);
+      return res.status(status).json({ error: message });
+    }
+  });
+
+  // 1e. Smart TV & Receiver Fixer ("صيانة التلفاز والريسيفر") — Vision + Remote Control Step-by-Step Guide
+  app.post("/api/tv-fixer", async (req, res) => {
+    let timedOut = false;
+    try {
+      const { problemText, image, history, targetLanguage, language } = req.body as {
+        problemText?: string;
+        image?: {
+          mimeType?: string;
+          base64?: string;
+        };
+        history?: Array<{ role?: string; text?: string }>;
+        targetLanguage?: string;
+        language?: string;
+      };
+
+      const cleanProblem = String(problemText || "").trim();
+      const rawImageBase64 = String(image?.base64 || "")
+        .replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, "")
+        .trim();
+      const cleanImageMime = String(image?.mimeType || "image/jpeg").startsWith("image/")
+        ? String(image?.mimeType || "image/jpeg")
+        : "image/jpeg";
+      const hasImage = rawImageBase64.length > 64;
+
+      if (!hasImage && !cleanProblem) {
+        return res
+          .status(400)
+          .json({ error: "Please attach a TV/remote photo or describe the problem." });
+      }
+
+      const lang2 = (targetLanguage || language || "ar").trim().slice(0, 2).toLowerCase();
+      const langNames: Record<string, string> = {
+        ar: "Arabic",
+        en: "English",
+        fr: "French",
+        es: "Spanish",
+        de: "German",
+        it: "Italian",
+        pt: "Portuguese",
+        ru: "Russian",
+        ja: "Japanese",
+        ko: "Korean",
+        zh: "Chinese",
+        tr: "Turkish",
+        hi: "Hindi",
+        ur: "Urdu",
+        fa: "Persian",
+        id: "Indonesian",
+      };
+      const responseLanguage = langNames[lang2] || "Arabic";
+
+      const defaultFollowUp =
+        lang2 === "ar"
+          ? "هل ظهرت هذه القائمة أمامك أم تغيرت الشاشة؟ أخبرني أو صور لي الشاشة الجديدة لنكمل الخطوة التالية حتى يتصلح تماماً!"
+          : lang2 === "fr"
+          ? "Ce menu est-il apparu devant vous ou l'écran a-t-il changé ? Dites-le-moi ou prenez une photo du nouvel écran pour passer à l'étape suivante jusqu'à réparation complète !"
+          : "Did this menu appear on your screen, or did the screen change? Tell me or take a photo of the new screen so we can complete the next step until it is completely fixed!";
+
+      const systemInstruction = `أنت فني صيانة أجهزة تلفاز (Smart TV, Android TV, LCD/LED) وأجهزة استقبال القنوات (الريسيفر / الديمو) محترف جداً وصبور.
+عندما يرسل المستخدم صورة لشاشة التلفاز أو الريموت كنترول:
+1. فهم العطل فوراً: اقرأ الرسالة الظاهرة على شاشة التلفاز (بأي لغة كانت) أو لاحظ المشكلة البصرية (انعدام الإشارة، شاشة زرقاء/سوداء، قائمة إعدادات مفتوحة، قفل أطفال، ترددات، صورة مقلوبة، وضع المكفوفين Voice Guide).
+2. الحل خطوة بخطوة بالريموت كنترول (أين تضغط بالضبط): أعطِ المستخدم خطوات مرقمة ومبسطة جداً توضح له كل زر يضغط عليه في جهاز التحكم (الريموت) بالترتيب، مع كتابة اسم الزر بالإنجليزية والعربية بين قوسين معقوفين ليعرفه فوراً، مثل:
+   - امسك الريموت واضغط على زر القائمة [Menu] أو رمز الترس [⚙️ Settings].
+   - انزل بالأسهم إلى خيار [Installation / التركيب] واضغط [OK].
+   - اختر الخيار المطلوب واضغط [OK].
+3. المتابعة للنهاية: في نهاية كل رد، ضع سؤال المتابعة التالي حرفياً (مترجماً للغة المستخدم إن لم تكن العربية):
+"${defaultFollowUp}"
+
+OUTPUT RULES:
+- Respond strictly in ${responseLanguage} (while keeping remote button names bilingual like [Menu / القائمة] or [Settings / الإعدادات] and [OK] so the user can find them on the physical remote immediately).
+- Use clean plain text with zero Markdown symbols (*, **, #, _, \`, ~). Use square brackets [ ] ONLY for physical remote buttons and on-screen menu items.
+- Provide 3 to 7 clear, practical, ordered steps (without leading numbers like "1.").
+- Output ONLY valid raw JSON matching this exact structure (no markdown fences, no extra prose):
+{"diagnosis":"...","steps":["..."],"followUpQuestion":"${defaultFollowUp}"}`;
+
+      const safeHistory = Array.isArray(history)
+        ? history
+            .slice(-6)
+            .map((h) => `${h.role === "assistant" ? "Technician" : "User"}: ${String(h.text || "").trim()}`)
+            .filter((line) => line.length > 6)
+            .join("\n")
+        : "";
+
+      const userPromptText = `${safeHistory ? `Previous troubleshooting conversation:\n${safeHistory}\n\n` : ""}${
+        hasImage
+          ? `Examine this TV screen or remote control photo carefully. ${
+              cleanProblem ? `User notes: "${cleanProblem}".` : "Identify the problem directly from the photo."
+            } Give clear step-by-step remote button instructions in ${responseLanguage}.`
+          : `User TV/receiver issue: "${cleanProblem}". Diagnose the likely cause and give exact step-by-step remote button instructions in ${responseLanguage}.`
+      }`;
+
+      const parseTvJson = (raw: string) => {
+        const cleaned = (raw || "")
+          .replace(/```(?:json)?/gi, "")
+          .replace(/```/g, "")
+          .trim();
+        const start = cleaned.indexOf("{");
+        const end = cleaned.lastIndexOf("}");
+        if (start === -1 || end <= start) {
+          const fallbackText = cleanText(cleaned).trim();
+          if (!fallbackText) throw new Error("Empty TV fixer response.");
+          return {
+            diagnosis: fallbackText.slice(0, 220),
+            steps: fallbackText
+              .split(/\n+/)
+              .map((l) => l.replace(/^\d+[\.\-\)]\s*/, "").trim())
+              .filter(Boolean)
+              .slice(0, 8),
+            followUpQuestion: defaultFollowUp,
+            fullReply: fallbackText,
+          };
+        }
+        const parsed = JSON.parse(cleaned.slice(start, end + 1)) as {
+          diagnosis?: string;
+          steps?: unknown[];
+          followUpQuestion?: string;
+        };
+        const diagnosis = cleanText(String(parsed.diagnosis || "")).trim();
+        const steps = Array.isArray(parsed.steps)
+          ? parsed.steps
+              .map((s) => cleanText(String(s || "")).replace(/^(?:الخطوة\s*\d+\s*[:\-]\s*|\d+[\.\-\)]\s*)/, "").trim())
+              .filter(Boolean)
+          : [];
+        const followUpQuestion =
+          cleanText(String(parsed.followUpQuestion || "")).trim() || defaultFollowUp;
+        if (!diagnosis && steps.length === 0) {
+          throw new Error("Incomplete TV diagnosis returned.");
+        }
+        const fullReply = [
+          diagnosis,
+          ...steps.map((s, idx) => `${idx + 1}. ${s}`),
+          followUpQuestion,
+        ]
+          .filter(Boolean)
+          .join("\n");
+        return { diagnosis, steps, followUpQuestion, fullReply };
+      };
+
+      const withStepTimeout = <T,>(promise: Promise<T>, ms: number, label: string): Promise<T> =>
+        Promise.race([
+          promise,
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms)
+          ),
+        ]);
+
+      const generateContents = hasImage
+        ? [
+            {
+              inlineData: {
+                mimeType: cleanImageMime,
+                data: rawImageBase64,
+              },
+            },
+            { text: userPromptText },
+          ]
+        : userPromptText;
+
+      const interactionsInput = hasImage
+        ? [
+            {
+              type: "image" as const,
+              mime_type: cleanImageMime,
+              data: rawImageBase64,
+            },
+            {
+              type: "text" as const,
+              text: userPromptText,
+            },
+          ]
+        : userPromptText;
+
+      const tvPromise = (async () => {
+        for (const fastModel of ["gemini-3-flash-preview", "gemini-3.1-flash-lite"]) {
+          if (timedOut) break;
+          try {
+            const resp = await withStepTimeout(
+              ai.models.generateContent({
+                model: fastModel,
+                contents: generateContents,
+                config: {
+                  systemInstruction,
+                  temperature: 0.1,
+                  maxOutputTokens: 1800,
+                  thinkingConfig: { thinkingBudget: 0 },
+                } as any,
+              }),
+              hasImage ? 14000 : 10000,
+              fastModel
+            );
+            const parsed = parseTvJson(resp.text || "");
+            return { ...parsed, model: fastModel };
+          } catch (err) {
+            console.warn(
+              `[tv-fixer] ${fastModel} fallback:`,
+              err instanceof Error ? err.message : err
+            );
+          }
+        }
+
+        let lastFallbackErr: unknown = null;
+        for (const fallbackModel of ["gemini-3.5-flash-lite", "gemini-helium"]) {
+          if (timedOut) break;
+          try {
+            const interaction = await withStepTimeout(
+              ai.interactions.create({
+                model: fallbackModel,
+                input: interactionsInput,
+                system_instruction: systemInstruction,
+                generation_config: {
+                  thinking_level: "minimal",
+                  temperature: 0.1,
+                  max_output_tokens: 1800,
+                },
+                response_format: {
+                  type: "text",
+                  mime_type: "application/json",
+                  schema: {
+                    type: "object",
+                    properties: {
+                      diagnosis: { type: "string" },
+                      steps: { type: "array", items: { type: "string" } },
+                      followUpQuestion: { type: "string" },
+                    },
+                    required: ["diagnosis", "steps", "followUpQuestion"],
+                  },
+                },
+                store: false,
+              }),
+              16000,
+              fallbackModel
+            );
+            const parsed = parseTvJson(interaction.output_text || "");
+            return { ...parsed, model: fallbackModel };
+          } catch (fbErr) {
+            lastFallbackErr = fbErr;
+          }
+        }
+        throw lastFallbackErr || new Error("TV fixer request failed.");
+      })();
+
+      const result = await Promise.race([
+        tvPromise,
+        new Promise<never>((_, reject) =>
+          setTimeout(() => {
+            timedOut = true;
+            reject(new Error("TV fixer request timed out."));
+          }, 35000)
+        ),
+      ]);
+
+      return res.json(result);
+    } catch (err) {
+      const { status, message } = formatApiError(err, timedOut);
       return res.status(status).json({ error: message });
     }
   });
@@ -1554,7 +2831,7 @@ Keep 'reply' concise, formal, polite, and neutral (1 short sentence in the user'
 
     await generateGeminiDirectResponse(res, {
       input: `Candidate Name: ${fullName.trim()}\nTarget Job Title: ${jobTitle.trim()}\nKey Skills: ${skills?.trim() || "Relevant industry skills"}\nWork Experience & Achievements: ${experience?.trim() || "Entry to mid-level experience"}`,
-      systemInstruction: `You are Aura's executive CV Builder and Career Coach. Generate a clean, ATS-ready, modern, immediately copy-pasteable Resume/CV written in smooth, natural plain-text paragraphs with clear plain section titles (Professional Summary, Core Skills, Professional Experience, Education and Highlights) and zero numbered lists, dashes, or bullet symbols. Do NOT include any introductory chatter like "Here is your resume:" — output ONLY the polished plain-text CV ready to copy. ${NO_MARKDOWN_RULE} ${langRule}`,
+      systemInstruction: `You are AI Chat's executive CV Builder and Career Coach. Generate a clean, ATS-ready, modern, immediately copy-pasteable Resume/CV written in smooth, natural plain-text paragraphs with clear plain section titles (Professional Summary, Core Skills, Professional Experience, Education and Highlights) and zero numbered lists, dashes, or bullet symbols. Do NOT include any introductory chatter like "Here is your resume:" — output ONLY the polished plain-text CV ready to copy. ${NO_MARKDOWN_RULE} ${langRule}`,
     });
   });
 
@@ -1596,16 +2873,16 @@ Keep 'reply' concise, formal, polite, and neutral (1 short sentence in the user'
     let promptInput = "";
 
     if (safeMode === "translate") {
-      systemInstruction = `You are Aura's professional multilingual translator fluent in ALL world languages. Translate the user's text naturally, accurately, and idiomatically into ${resolvedLang} with a ${toneDescriptor} register. Preserve paragraph breaks where helpful. Output ONLY the translated plain text itself—no intro remarks, no explanations, no quotes wrapping the output. ${NO_MARKDOWN_RULE}`;
+      systemInstruction = `You are AI Chat's professional multilingual translator fluent in ALL world languages. Translate the user's text naturally, accurately, and idiomatically into ${resolvedLang} with a ${toneDescriptor} register. Preserve paragraph breaks where helpful. Output ONLY the translated plain text itself—no intro remarks, no explanations, no quotes wrapping the output. ${NO_MARKDOWN_RULE}`;
       promptInput = `Translate the following text into ${resolvedLang}:\n\n${text.trim()}`;
     } else if (safeMode === "summarize") {
-      systemInstruction = `You are Aura's executive summarizer. Distill long articles, notes, or messages into smooth, natural, connected plain-text paragraphs (no numbered lists, no dashes, no bullet points), written strictly in ${resolvedLang} using a ${toneDescriptor} tone. Output ONLY the plain-text summary ready to copy—no introductory chatter. ${NO_MARKDOWN_RULE}`;
+      systemInstruction = `You are AI Chat's executive summarizer. Distill long articles, notes, or messages into smooth, natural, connected plain-text paragraphs (no numbered lists, no dashes, no bullet points), written strictly in ${resolvedLang} using a ${toneDescriptor} tone. Output ONLY the plain-text summary ready to copy—no introductory chatter. ${NO_MARKDOWN_RULE}`;
       promptInput = `Summarize the following text into smooth connected plain-text paragraphs in ${resolvedLang}:\n\n${text.trim()}`;
     } else if (safeMode === "email") {
-      systemInstruction = `You are Aura's communication specialist. Draft a clear, ready-to-send message or email in ${resolvedLang} using a ${toneDescriptor} tone. If appropriate for an email, include a concise Subject line at the top followed by smooth connected paragraphs. Output ONLY the ready-to-copy plain-text message—no commentary before or after. ${NO_MARKDOWN_RULE}`;
+      systemInstruction = `You are AI Chat's communication specialist. Draft a clear, ready-to-send message or email in ${resolvedLang} using a ${toneDescriptor} tone. If appropriate for an email, include a concise Subject line at the top followed by smooth connected paragraphs. Output ONLY the ready-to-copy plain-text message—no commentary before or after. ${NO_MARKDOWN_RULE}`;
       promptInput = `Write a ${toneDescriptor} message or email in ${resolvedLang} based on this request:\n\n${text.trim()}`;
     } else {
-      systemInstruction = `You are Aura's creative social media strategist. Generate 2 engaging, scroll-stopping caption options plus 2 quick content ideas strictly in ${resolvedLang}, using a ${toneDescriptor} tone written as smooth connected plain-text paragraphs without numbered lists, dashes, or bullets. Keep formatting completely plain text and copy-ready without conversational preamble. ${NO_MARKDOWN_RULE}`;
+      systemInstruction = `You are AI Chat's creative social media strategist. Generate 2 engaging, scroll-stopping caption options plus 2 quick content ideas strictly in ${resolvedLang}, using a ${toneDescriptor} tone written as smooth connected plain-text paragraphs without numbered lists, dashes, or bullets. Keep formatting completely plain text and copy-ready without conversational preamble. ${NO_MARKDOWN_RULE}`;
       promptInput = `Create social media captions and content ideas in ${resolvedLang} for:\n\n${text.trim()}`;
     }
 
@@ -1657,7 +2934,7 @@ Keep 'reply' concise, formal, polite, and neutral (1 short sentence in the user'
   }
 
   app.listen(PORT, "0.0.0.0", () => {
-    console.log(`Aura AI server listening on http://localhost:${PORT}`);
+    console.log(`AI Chat server listening on http://localhost:${PORT}`);
     // Probe and warm the fastest working generateContent model so the very first user request has minimal latency
     (async () => {
       for (const step of FAST_MODEL_CASCADE) {
