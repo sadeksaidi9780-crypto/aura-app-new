@@ -17,7 +17,11 @@ function sanitizeLoadedMessages(raw: unknown): ChatMessage[] {
         typeof m.text === "string"
     )
     .map((m) => {
-      if (m.attachment && m.attachment.dataUrl && !m.attachment.base64Data) {
+      if (m.attachment !== undefined && (typeof m.attachment !== "object" || m.attachment === null)) {
+        const { attachment: _invalid, ...rest } = m as ChatMessage & { attachment?: unknown };
+        return rest;
+      }
+      if (m.attachment && typeof m.attachment.dataUrl === "string" && m.attachment.dataUrl && !m.attachment.base64Data) {
         return {
           ...m,
           attachment: {
@@ -94,26 +98,88 @@ export async function loadFullChatHistory(): Promise<ChatMessage[] | null> {
   }
 }
 
+let persistenceRequested = false;
+
+function requestPersistentStorageOnce(): void {
+  if (persistenceRequested) return;
+  persistenceRequested = true;
+  try {
+    if (
+      typeof navigator !== "undefined" &&
+      navigator.storage &&
+      typeof navigator.storage.persist === "function"
+    ) {
+      navigator.storage.persist().catch(() => {});
+    }
+  } catch {
+    // ignore in restricted environments
+  }
+}
+
+function deduplicateForIdb(messages: ChatMessage[]): ChatMessage[] {
+  return messages.map((m) => {
+    if (!m.attachment || !m.attachment.dataUrl || !m.attachment.base64Data) {
+      return m;
+    }
+    return {
+      ...m,
+      attachment: {
+        ...m.attachment,
+        base64Data: "",
+      },
+    };
+  });
+}
+
 async function saveToIndexedDb(messages: ChatMessage[]): Promise<void> {
   try {
+    requestPersistentStorageOnce();
     const db = await openChatDb();
+    const compact = deduplicateForIdb(messages);
     await new Promise<void>((resolve) => {
       const tx = db.transaction(IDB_STORE_NAME, "readwrite");
       const store = tx.objectStore(IDB_STORE_NAME);
-      store.put(messages, IDB_THREAD_KEY);
+      store.put(compact, IDB_THREAD_KEY);
       tx.oncomplete = () => resolve();
       tx.onerror = () => resolve();
     });
   } catch {
-    // ignore IndexedDB quota/privacy mode errors
+    // Fallback: keep at least the latest text conversation safe in IndexedDB if media quota is ever reached
+    try {
+      const db = await openChatDb();
+      const textOnly = messages.map((m) =>
+        m.attachment?.type === "image"
+          ? {
+              ...m,
+              attachment: {
+                ...m.attachment,
+                dataUrl: "",
+                base64Data: "",
+              },
+            }
+          : m
+      );
+      await new Promise<void>((resolve) => {
+        const tx = db.transaction(IDB_STORE_NAME, "readwrite");
+        tx.objectStore(IDB_STORE_NAME).put(textOnly, IDB_THREAD_KEY);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      });
+    } catch {
+      // ignore IndexedDB quota/privacy mode errors
+    }
   }
 }
 
 export function saveChatHistory(messages: ChatMessage[]): void {
-  // 1. Save full unlimited thread to IndexedDB
+  if (!Array.isArray(messages) || messages.length === 0) {
+    return;
+  }
+
+  // 1. Save full unlimited thread permanently to IndexedDB (no message cap, no expiration)
   void saveToIndexedDb(messages);
 
-  // 2. Save fast-load copy to localStorage (progressively trimmed if images exceed 5MB quota)
+  // 2. Save fast-load copy of the latest messages to localStorage (progressively trimmed if images exceed quota)
   try {
     localStorage.setItem(
       LOCAL_STORAGE_KEY,

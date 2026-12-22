@@ -113,6 +113,21 @@ export function unlockAudioContext(skipHtmlAudioSilentPrime = false): void {
   }
 }
 
+/**
+ * Primes browser window.speechSynthesis inside a user gesture for instant async playback on mobile Chrome/Safari.
+ */
+export function unlockSpeechSynthesis(): void {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+  try {
+    refreshVoices();
+    const u = new SpeechSynthesisUtterance("");
+    u.volume = 0;
+    window.speechSynthesis.speak(u);
+  } catch {
+    // ignore speechSynthesis restrictions
+  }
+}
+
 function attachFirstTapUnlockListeners(): void {
   if (typeof window === "undefined" || audioUnlockListenersAttached) return;
   audioUnlockListenersAttached = true;
@@ -371,9 +386,24 @@ function pickBestVoice(
   return scored[0]?.voice ?? null;
 }
 
+function normalizeLocaleTag(code: string): string {
+  return (code || "").trim().toLowerCase().replace(/_/g, "-");
+}
+
+function normalizeSpokenLangCode(langCode: string, matchedVoice: SpeechSynthesisVoice | null): string {
+  if (matchedVoice?.lang) {
+    return matchedVoice.lang.replace(/_/g, "-");
+  }
+  const norm = normalizeLocaleTag(langCode);
+  if (norm === "ar-dz" || norm === "ar-ma" || norm === "ar-tn" || norm === "ar-lb" || norm === "ar-iq") {
+    return "ar-SA";
+  }
+  return langCode || "en-US";
+}
+
 /**
  * Synchronously invokes browser SpeechSynthesis inside the click handler,
- * forcing utterance.lang even if getVoices() returns empty on Android Chrome.
+ * binding the exact matching voice & BCP-47 language code ('fr-FR', 'ar-SA'/'ar-DZ', 'en-US').
  */
 function startNativeSpeechSync(
   text: string,
@@ -393,12 +423,13 @@ function startNativeSpeechSync(
   }
 
   const utterance = new SpeechSynthesisUtterance(text);
-  // Always force the BCP-47 language code ('ar-SA', 'fr-FR', 'es-ES', 'en-US')
-  utterance.lang = langCode;
+  const resolvedUtteranceLang = normalizeSpokenLangCode(langCode, voice);
+  // Always force exact BCP-47 language code ('fr-FR', 'ar-SA'/'ar-DZ', 'en-US')
+  utterance.lang = resolvedUtteranceLang;
   if (voice) {
     utterance.voice = voice;
   }
-  utterance.rate = langCode.toLowerCase().startsWith("ar") ? 0.95 : 1;
+  utterance.rate = resolvedUtteranceLang.toLowerCase().startsWith("ar") ? 0.95 : 1;
   utterance.pitch = 1.02;
 
   let settled = false;
@@ -720,24 +751,31 @@ async function fetchAndPlayNetworkTts(
     ];
 
     let playedAny = false;
-    for (const chunk of allChunks) {
-      if (seqId !== playbackSequence) return true;
-
-      let chunkPlayed = false;
-      const decoded = chunk.cacheKey
-        ? await decodeAndCacheBuffer(chunk.cacheKey, chunk.buffer)
-        : await (async () => {
+    let nextDecodedPromise: Promise<AudioBuffer | null> | null = null;
+    const decodeChunk = (c: { buffer: ArrayBuffer; cacheKey?: string }) =>
+      c.cacheKey
+        ? decodeAndCacheBuffer(c.cacheKey, c.buffer)
+        : (async () => {
             const ctx = getAudioContext();
             if (!ctx) return null;
             try {
-              return await ctx.decodeAudioData(chunk.buffer.slice(0));
+              return await ctx.decodeAudioData(c.buffer.slice(0));
             } catch {
               return null;
             }
           })();
 
+    for (let i = 0; i < allChunks.length; i++) {
       if (seqId !== playbackSequence) return true;
 
+      const chunk = allChunks[i];
+      const decoded = await (nextDecodedPromise || decodeChunk(chunk));
+      nextDecodedPromise =
+        i + 1 < allChunks.length ? decodeChunk(allChunks[i + 1]) : null;
+
+      if (seqId !== playbackSequence) return true;
+
+      let chunkPlayed = false;
       if (decoded) {
         chunkPlayed = await new Promise<boolean>((resolve) => {
           const started = playAudioBufferSync(decoded, seqId, () => resolve(true));
@@ -834,8 +872,11 @@ export function speakText(
     style?: string;
     preferGeminiAudio?: boolean;
     preferHighQualityServerTts?: boolean;
+    fastStreamFallback?: boolean;
+    strictLanguageCode?: boolean;
     onStart?: () => void;
     onEnd?: () => void;
+    onAudioUnavailable?: () => void;
   }
 ): Promise<void> {
   // 1. Cancel any active speech/audio first
@@ -848,7 +889,10 @@ export function speakText(
     return Promise.resolve();
   }
 
-  const resolvedLang = resolveLanguageCode(cleanText, options?.languageCode);
+  const resolvedLang =
+    options?.strictLanguageCode && options?.languageCode
+      ? options.languageCode
+      : resolveLanguageCode(cleanText, options?.languageCode);
   const cacheKey = makeCacheKey(cleanText, resolvedLang, options?.style);
   const cachedDecoded = ttsBufferCache.get(cacheKey);
   const cachedRaw = ttsRawCache.get(cacheKey);
@@ -894,6 +938,7 @@ export function speakText(
             seqId
           );
           if (!fallbackOk && seqId === playbackSequence) {
+            options?.onAudioUnavailable?.();
             await playSoftChime();
           }
         }
@@ -929,6 +974,7 @@ export function speakText(
           {
             onFinished: async (actuallySpoke) => {
               if (!actuallySpoke && seqId === playbackSequence) {
+                options?.onAudioUnavailable?.();
                 await playSoftChime();
               }
               resolve();
@@ -936,6 +982,7 @@ export function speakText(
           }
         );
         if (!res.didInvoke) {
+          options?.onAudioUnavailable?.();
           void playSoftChime().finally(resolve);
         }
       });
@@ -960,18 +1007,35 @@ export function speakText(
       fallbackTriggered = true;
       window.clearTimeout(watchdogTimer);
 
-      const played = await fetchAndPlayNetworkTts(
-        cleanText,
-        resolvedLang,
-        options?.style,
-        seqId
-      );
+      let played = false;
+      if (options?.fastStreamFallback) {
+        const directUrl = `/api/tts-fallback?text=${encodeURIComponent(cleanText.slice(0, 195))}&languageCode=${encodeURIComponent(resolvedLang)}`;
+        played = await new Promise<boolean>((resolve) => {
+          playViaSharedHtmlAudio(directUrl, seqId, resolve);
+        });
+      }
       if (!played && seqId === playbackSequence) {
+        played = await fetchAndPlayNetworkTts(
+          cleanText,
+          resolvedLang,
+          options?.style,
+          seqId
+        );
+      }
+      if (!played && seqId === playbackSequence) {
+        options?.onAudioUnavailable?.();
         await playSoftChime();
       }
       if (seqId === playbackSequence) options?.onEnd?.();
       resolve();
     };
+
+    // If installed browser voices exist but NONE match the target language (e.g. missing fr-FR or ar-SA voice),
+    // skip SpeechSynthesis immediately so we never speak French/Arabic with an English/wrong system voice!
+    if (voices.length > 0 && !matchedVoice) {
+      void triggerNetworkFallback();
+      return;
+    }
 
     const nativeResult = startNativeSpeechSync(
       cleanText,
@@ -995,7 +1059,7 @@ export function speakText(
             if (seqId === playbackSequence) options?.onEnd?.();
             resolve();
           } else {
-            // Native speech failed or finished silently (e.g. missing Android voice pack) -> use Gemini / Translate TTS
+            // Native speech failed or finished silently (e.g. missing Android voice pack) -> use fast stream / TTS fallback
             void triggerNetworkFallback();
           }
         },

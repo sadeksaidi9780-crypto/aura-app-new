@@ -3,6 +3,11 @@ export type ThemePresetId =
   | "light"
   | "blue"
   | "purple"
+  | "white_black"
+  | "yellow_blue"
+  | "emerald"
+  | "warm_gray"
+  | "night_rose"
   | "custom";
 
 export interface ThemeColors {
@@ -29,7 +34,7 @@ export const THEME_PRESETS: ThemePresetDefinition[] = [
       bg: "#0d0d0d",
       surface: "#1a1a1a",
       accent: "#4f7cff",
-      text: "#ffffff",
+      text: "#e3e3e3",
     },
   },
   {
@@ -47,7 +52,7 @@ export const THEME_PRESETS: ThemePresetDefinition[] = [
       bg: "#0f172a",
       surface: "#1e293b",
       accent: "#4f7cff",
-      text: "#ffffff",
+      text: "#e3e3e3",
     },
   },
   {
@@ -56,7 +61,52 @@ export const THEME_PRESETS: ThemePresetDefinition[] = [
       bg: "#130f26",
       surface: "#1f193d",
       accent: "#8b5cf6",
-      text: "#ffffff",
+      text: "#e3e3e3",
+    },
+  },
+  {
+    id: "white_black",
+    colors: {
+      bg: "#ffffff",
+      surface: "#f1f5f9",
+      accent: "#2563eb",
+      text: "#000000",
+    },
+  },
+  {
+    id: "yellow_blue",
+    colors: {
+      bg: "#fef9c3",
+      surface: "#fef08a",
+      accent: "#1e3a8a",
+      text: "#1e3a8a",
+    },
+  },
+  {
+    id: "emerald",
+    colors: {
+      bg: "#06281e",
+      surface: "#0c382b",
+      accent: "#10b981",
+      text: "#ecfdf5",
+    },
+  },
+  {
+    id: "warm_gray",
+    colors: {
+      bg: "#1e293b",
+      surface: "#334155",
+      accent: "#38bdf8",
+      text: "#f8fafc",
+    },
+  },
+  {
+    id: "night_rose",
+    colors: {
+      bg: "#2a0815",
+      surface: "#420e23",
+      accent: "#f43f5e",
+      text: "#fff1f2",
     },
   },
 ];
@@ -183,7 +233,18 @@ export function loadStoredTheme(): StoredThemeSettings {
     const parsed = JSON.parse(raw) as Partial<StoredThemeSettings>;
     if (!parsed.colors) return DEFAULT_THEME_SETTINGS;
 
-    const validPresets: ThemePresetId[] = ["dark", "light", "blue", "purple", "custom"];
+    const validPresets: ThemePresetId[] = [
+      "dark",
+      "light",
+      "blue",
+      "purple",
+      "white_black",
+      "yellow_blue",
+      "emerald",
+      "warm_gray",
+      "night_rose",
+      "custom",
+    ];
     const safePreset: ThemePresetId =
       parsed.presetId && validPresets.includes(parsed.presetId as ThemePresetId)
         ? (parsed.presetId as ThemePresetId)
@@ -260,6 +321,7 @@ export function applyThemeToDocument(colors: ThemeColors): {
 
   const root = document.documentElement;
   root.style.colorScheme = isLightMode ? "light" : "dark";
+  root.dataset.themeMode = isLightMode ? "light" : "dark";
   root.style.setProperty("--aura-bg", bg);
   root.style.setProperty("--aura-surface", surface);
   root.style.setProperty("--aura-surface-glass", rgba(surface, isLightMode ? 0.96 : 0.94));
@@ -271,6 +333,7 @@ export function applyThemeToDocument(colors: ThemeColors): {
   root.style.setProperty("--aura-border", border);
   root.style.setProperty("--aura-border-accent", borderAccent);
   root.style.setProperty("--aura-text", effectiveText);
+  root.style.setProperty("--aura-chat-ai-text", effectiveText);
   root.style.setProperty("--aura-text-muted", mutedText);
   root.style.setProperty("--aura-accent", accent);
   root.style.setProperty("--aura-accent-2", accent2);

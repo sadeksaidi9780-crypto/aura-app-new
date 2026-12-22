@@ -22,9 +22,6 @@ export interface MonetizationCopy {
     payUnlockBtn: string;
     processingPayBtn: string;
     unlockedBanner: string;
-    watchAdBtn: string;
-    watchingAdLabel: (seconds: number) => string;
-    adGrantedBanner: string;
     activeProTitle: string;
     activeProDesc: string;
     closeAria: string;
@@ -35,9 +32,6 @@ export interface MonetizationCopy {
     title: string;
     desc: string;
     unlockBtn: string;
-    watchAdBtn: string;
-    watchingAdLabel: (seconds: number) => string;
-    singleUseActiveNote: string;
   };
   devBypassToast: string;
   localPrivacyBadge: string;
@@ -87,22 +81,16 @@ const EN: MonetizationCopy = {
     payUnlockBtn: "Pay & Unlock Now · $4.99",
     processingPayBtn: "Processing Purchase...",
     unlockedBanner: "Full Access Unlocked! Welcome to Aura AI.",
-    watchAdBtn: "Watch Short Ad for 1 Single Use",
-    watchingAdLabel: (seconds) => `Playing short ad... ${seconds}s`,
-    adGrantedBanner: "1 Single Use unlocked!",
     activeProTitle: "Full Access Active",
-    activeProDesc: "Chat Friend plus all 4 Pro tools are unlocked with unlimited on-device usage and zero ads.",
+    activeProDesc: "Chat Friend plus all 4 Pro tools are unlocked with unlimited on-device usage.",
     closeAria: "Close paywall",
     continueBtn: "Continue to App",
   },
   lockedGate: {
     badge: "Premium Access Required",
     title: "Unlock Aura AI to Continue",
-    desc: "This tool requires a Full Unlock ($4.99) or 1 Single Use via a short ad. Zero free trials—everything runs privately on your device.",
+    desc: "This tool requires a Full Unlock ($4.99). Everything runs privately on your device.",
     unlockBtn: "Pay & Unlock Now ($4.99)",
-    watchAdBtn: "Watch Short Ad for 1 Single Use",
-    watchingAdLabel: (seconds) => `Playing short ad... ${seconds}s`,
-    singleUseActiveNote: "1 Single Use pass active for your next AI action.",
   },
   devBypassToast: "Developer Bypass: Full App Unlocked",
   localPrivacyBadge: "Stored strictly locally on your device",
@@ -152,22 +140,16 @@ const AR: MonetizationCopy = {
     payUnlockBtn: "ادفع وافتح الآن · $4.99",
     processingPayBtn: "جارٍ تأكيد الشراء...",
     unlockedBanner: "تم فتح التطبيق بالكامل! أهلاً بك في أورا AI.",
-    watchAdBtn: "شاهد إعلاناً قصيراً لاستخدام واحد",
-    watchingAdLabel: (seconds) => `جارٍ تشغيل الإعلان... ${seconds} ث`,
-    adGrantedBanner: "تم منحك استخداماً واحداً!",
     activeProTitle: "جميع الأدوات مفتوحة",
-    activeProDesc: "صديق الدردشة وجميع الأدوات الأربعة الاحترافية مفتوحة الآن بدون إعلانات.",
+    activeProDesc: "صديق الدردشة وجميع الأدوات الأربعة الاحترافية مفتوحة الآن للاستخدام الكامل على جهازك.",
     closeAria: "إغلاق نافذة الدفع",
     continueBtn: "متابعة إلى التطبيق",
   },
   lockedGate: {
     badge: "الوصول المدفوع مطلوب",
     title: "افتح أورا AI للمتابعة",
-    desc: "يتطلب هذا القسم الفتح الكامل ($4.99) أو مشاهدة إعلان قصير لاستخدام واحد. جميع بياناتك تبقى محلياً على جهازك.",
+    desc: "يتطلب هذا القسم الفتح الكامل ($4.99). جميع بياناتك تبقى محلياً على جهازك.",
     unlockBtn: "ادفع وافتح الآن ($4.99)",
-    watchAdBtn: "شاهد إعلاناً قصيراً لاستخدام واحد",
-    watchingAdLabel: (seconds) => `جارٍ تشغيل الإعلان... ${seconds} ث`,
-    singleUseActiveNote: "لديك تذكرة استخدام واحد جاهزة للخطوة القادمة.",
   },
   devBypassToast: "وضع المطور: تم فتح التطبيق بالكامل",
   localPrivacyBadge: "محفوظ محلياً على جهازك فقط",
@@ -203,22 +185,16 @@ const FR: MonetizationCopy = {
     payUnlockBtn: "Payer et Débloquer · $4.99",
     processingPayBtn: "Traitement en cours...",
     unlockedBanner: "Accès complet débloqué !",
-    watchAdBtn: "Voir une courte pub pour 1 utilisation",
-    watchingAdLabel: (seconds) => `Lecture de la pub... ${seconds}s`,
-    adGrantedBanner: "1 utilisation débloquée !",
     activeProTitle: "Accès Complet Actif",
-    activeProDesc: "Ami Chat et les 4 outils pro sont débloqués sans publicité.",
+    activeProDesc: "Ami Chat et les 4 outils pro sont débloqués sur votre appareil.",
     closeAria: "Fermer",
     continueBtn: "Continuer",
   },
   lockedGate: {
     badge: "Accès Payant Requis",
     title: "Débloquez Aura AI pour continuer",
-    desc: "Cet outil nécessite le déblocage complet ($4.99) ou une courte pub pour 1 utilisation.",
+    desc: "Cet outil nécessite le déblocage complet ($4.99).",
     unlockBtn: "Payer et Débloquer ($4.99)",
-    watchAdBtn: "Voir une courte pub pour 1 utilisation",
-    watchingAdLabel: (seconds) => `Lecture de la pub... ${seconds}s`,
-    singleUseActiveNote: "1 utilisation unique prête pour votre prochaine action.",
   },
   devBypassToast: "Mode Développeur : Application débloquée",
   localPrivacyBadge: "Stocké strictement sur votre appareil",
@@ -254,22 +230,16 @@ const ES: MonetizationCopy = {
     payUnlockBtn: "Pagar y Desbloquear · $4.99",
     processingPayBtn: "Procesando pago...",
     unlockedBanner: "¡Acceso completo desbloqueado!",
-    watchAdBtn: "Ver anuncio corto por 1 uso",
-    watchingAdLabel: (seconds) => `Viendo anuncio... ${seconds}s`,
-    adGrantedBanner: "¡1 uso desbloqueado!",
     activeProTitle: "Acceso Completo Activo",
-    activeProDesc: "Amigo Chat y las 4 herramientas pro están desbloqueadas y sin anuncios.",
+    activeProDesc: "Amigo Chat y las 4 herramientas pro están desbloqueadas en tu dispositivo.",
     closeAria: "Cerrar",
     continueBtn: "Continuar a la app",
   },
   lockedGate: {
     badge: "Acceso de Pago Requerido",
     title: "Desbloquea Aura AI para continuar",
-    desc: "Esta herramienta requiere el desbloqueo total ($4.99) o ver un anuncio corto por 1 uso.",
+    desc: "Esta herramienta requiere el desbloqueo total ($4.99).",
     unlockBtn: "Pagar y Desbloquear ($4.99)",
-    watchAdBtn: "Ver anuncio corto por 1 uso",
-    watchingAdLabel: (seconds) => `Viendo anuncio... ${seconds}s`,
-    singleUseActiveNote: "1 uso único disponible para tu próxima acción.",
   },
   devBypassToast: "Acceso Desarrollador: App desbloqueada",
   localPrivacyBadge: "Guardado solo en tu dispositivo",

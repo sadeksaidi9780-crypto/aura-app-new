@@ -34,8 +34,29 @@ export async function streamSsePost(
       throw new Error(msg);
     }
 
+    const contentType = response.headers.get("content-type") || "";
+    if (contentType.includes("application/json")) {
+      const payload = (await response.json()) as {
+        text?: string;
+        sources?: Array<{ url: string; title?: string }>;
+        error?: string;
+      };
+      if (payload.error) {
+        throw new Error(payload.error);
+      }
+      if (Array.isArray(payload.sources) && payload.sources.length > 0) {
+        options.onSources?.(payload.sources);
+      }
+      const directCleaned = cleanText(payload.text || "");
+      if (!directCleaned.trim()) {
+        throw new Error("No response received from Aura AI. Please try again.");
+      }
+      options.onToken(directCleaned, directCleaned);
+      return directCleaned;
+    }
+
     if (!response.body) {
-      throw new Error("Streaming response body is unavailable.");
+      throw new Error("Response body is unavailable.");
     }
 
     const reader = response.body.getReader();

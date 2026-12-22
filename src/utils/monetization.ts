@@ -1,8 +1,5 @@
 import { AppTab } from "../types";
 
-export const REWARDED_AD_USES = 1;
-export const AD_CAMPAIGN_URL = "https://uplcm.com/4/12515777";
-
 export interface SubscriptionPlan {
   id: "daily" | "weekly" | "monthly" | "yearly";
   name: string;
@@ -69,7 +66,6 @@ export interface AccessState {
 
 declare global {
   interface Window {
-    triggerRewardedAd?: () => Promise<boolean | number | void> | boolean | number | void;
     triggerProPurchase?: () => Promise<boolean | void> | boolean | void;
   }
 }
@@ -126,42 +122,6 @@ export function validateCardExpiry(expiry: string): boolean {
   if (fullYear > currentYear + 20) return false;
 
   return true;
-}
-
-/**
- * Opens the ad URL in the user's browser in a new tab/window via a compliant user-gesture click.
- * Complies with Monetag Direct Link policies (clean navigation, no framing or deception).
- */
-export function openAdCampaignUrl(url: string = AD_CAMPAIGN_URL): void {
-  if (typeof window === "undefined") return;
-  try {
-    const win = window.open(url, "_blank", "noopener,noreferrer");
-    if (!win) {
-      const a = document.createElement("a");
-      a.href = url;
-      a.target = "_blank";
-      a.rel = "noopener noreferrer";
-      document.body.appendChild(a);
-      a.click();
-      window.setTimeout(() => {
-        if (document.body.contains(a)) document.body.removeChild(a);
-      }, 300);
-    }
-  } catch {
-    try {
-      const a = document.createElement("a");
-      a.href = url;
-      a.target = "_blank";
-      a.rel = "noopener noreferrer";
-      document.body.appendChild(a);
-      a.click();
-      window.setTimeout(() => {
-        if (document.body.contains(a)) document.body.removeChild(a);
-      }, 300);
-    } catch {
-      window.location.href = url;
-    }
-  }
 }
 
 export function loadPaymentReceipt(): PaymentReceipt | null {
