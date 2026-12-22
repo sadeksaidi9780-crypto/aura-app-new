@@ -66,6 +66,139 @@ type GeminiInputContent = string | GeminiInputBlock[];
 const NO_MARKDOWN_RULE =
   "اكتب ردودك كنص بسيط وصافٍ تماماً بدون استخدام أي رموز تنسيق Markdown (* أو ** أو # أو ### أو _ أو ` أو ~) في الشرح العادي. استثناء وحيد مهم: عندما يطلب المستخدم نصاً جاهزاً للنسخ (مثل: عنوان، رسالة، منشور، سيرة، وصف، أو كود)، ضع النص المطلوب نسخُه حصراً داخل كتلة مخصصة بين ثلاث علامات مائلة (```) مفصولة عن كلام الترحيب أو الشرح. نظّم باقي التفاصيل عند الحاجة بنقاط مرقمة واضحة (مثل 1. 2. 3.) أو فقرات مرتبة وسهلة القراءة. يُمنع دمج الحروف العربية مع اللاتينية في كلمة واحدة. Write clean plain text with zero inline Markdown symbols (*, **, #, _, `, ~) in normal prose. SOLE EXCEPTION: When the user asks for ready-to-copy text (title, message, post, bio, description, or code), wrap ONLY that copyable text inside a fenced triple-backtick block (```), separated from greetings or explanations. Never merge Arabic and Latin letters inside a single word.";
 
+const WORLD_LANG_CODE_NAMES: Record<string, string> = {
+  ar: "Arabic",
+  en: "English",
+  fr: "French",
+  es: "Spanish",
+  de: "German",
+  it: "Italian",
+  pt: "Portuguese",
+  ru: "Russian",
+  zh: "Chinese",
+  ja: "Japanese",
+  ko: "Korean",
+  tr: "Turkish",
+  hi: "Hindi",
+  ur: "Urdu",
+  fa: "Persian (Farsi)",
+  ps: "Pashto",
+  ku: "Kurdish",
+  he: "Hebrew",
+  id: "Indonesian",
+  ms: "Malay",
+  bn: "Bengali",
+  pa: "Punjabi",
+  ta: "Tamil",
+  te: "Telugu",
+  mr: "Marathi",
+  gu: "Gujarati",
+  kn: "Kannada",
+  ml: "Malayalam",
+  vi: "Vietnamese",
+  th: "Thai",
+  tl: "Filipino / Tagalog",
+  nl: "Dutch",
+  pl: "Polish",
+  uk: "Ukrainian",
+  el: "Greek",
+  sv: "Swedish",
+  nb: "Norwegian",
+  no: "Norwegian",
+  da: "Danish",
+  fi: "Finnish",
+  cs: "Czech",
+  sk: "Slovak",
+  hu: "Hungarian",
+  ro: "Romanian",
+  bg: "Bulgarian",
+  sr: "Serbian",
+  hr: "Croatian",
+  bs: "Bosnian",
+  sl: "Slovenian",
+  sq: "Albanian",
+  mk: "Macedonian",
+  sw: "Swahili",
+  am: "Amharic",
+  so: "Somali",
+  ha: "Hausa",
+  yo: "Yoruba",
+  ig: "Igbo",
+  zu: "Zulu",
+  af: "Afrikaans",
+  ber: "Tamazight / Amazigh",
+  az: "Azerbaijani",
+  uz: "Uzbek",
+  kk: "Kazakh",
+  ky: "Kyrgyz",
+  tg: "Tajik",
+  tk: "Turkmen",
+  ka: "Georgian",
+  hy: "Armenian",
+  ne: "Nepali",
+  si: "Sinhala",
+  my: "Burmese",
+  km: "Khmer",
+  lo: "Lao",
+  mn: "Mongolian",
+  ca: "Catalan",
+  eu: "Basque",
+  gl: "Galician",
+  ga: "Irish",
+  cy: "Welsh",
+  is: "Icelandic",
+  et: "Estonian",
+  lv: "Latvian",
+  lt: "Lithuanian",
+  mt: "Maltese",
+};
+
+function resolveWorldLanguageName(raw?: string, fallback = "English"): string {
+  const clean = String(raw || "").trim();
+  if (!clean || clean.toLowerCase() === "auto") return "auto";
+  const lower = clean.toLowerCase();
+  if (lower === "chinesetraditional" || lower === "zh-tw" || lower === "zh-hk") {
+    return "Traditional Chinese";
+  }
+  if (lower === "chinese" || lower === "zh-cn" || lower === "zh-hans") {
+    return "Simplified Chinese";
+  }
+  const code = lower.split(/[-_]/)[0];
+  if (WORLD_LANG_CODE_NAMES[lower]) return WORLD_LANG_CODE_NAMES[lower];
+  if (clean.length <= 5 && WORLD_LANG_CODE_NAMES[code]) {
+    return WORLD_LANG_CODE_NAMES[code];
+  }
+  // Pass through full language names or any custom user-entered language/dialect directly
+  return clean.slice(0, 60) || fallback;
+}
+
+function getLangCode2(raw?: string): string {
+  const clean = String(raw || "").trim().toLowerCase();
+  if (!clean || clean === "auto") return "auto";
+  if (clean.startsWith("arab") || clean.startsWith("عرب")) return "ar";
+  if (clean.startsWith("fren") || clean.startsWith("fran")) return "fr";
+  if (clean.startsWith("engl")) return "en";
+  if (clean.startsWith("span") || clean.startsWith("espa")) return "es";
+  if (clean.startsWith("turk") || clean.startsWith("türk")) return "tr";
+  if (clean.startsWith("germ") || clean.startsWith("deut")) return "de";
+  return clean.slice(0, 2);
+}
+
+function buildInputFirstLangRule(userText: string, uiLanguage?: string): string {
+  const hasUserText = String(userText || "").trim().length > 0;
+  const resolvedUi = resolveWorldLanguageName(uiLanguage, "English");
+  if (hasUserText) {
+    if (resolvedUi === "auto") {
+      return "GLOBAL LANGUAGE RULE: Automatically detect the EXACT language (and dialect/script when natural) of the user's written text—supporting ALL languages worldwide—and write 100% of your entire response strictly in that exact same language.";
+    }
+    return `GLOBAL LANGUAGE RULE: First detect the EXACT language of the user's written text (supporting ALL languages worldwide, including Arabic/dialects, English, French, Spanish, Turkish, Russian, Chinese, Japanese, Korean, Hindi, Urdu, Persian, Swahili, Polish, Vietnamese, Thai, Tamazight, and every other language). If the user wrote in a clear language, write 100% of your response strictly in that EXACT language. If the user's text is only a brand name, number, or ambiguous symbol, write your response strictly in ${resolvedUi}.`;
+  }
+  if (resolvedUi === "auto") {
+    return "GLOBAL LANGUAGE RULE: Detect the dominant language visible in the image/document/context and respond strictly in that language (or English if completely visual with no text).";
+  }
+  return `GLOBAL LANGUAGE RULE: Write 100% of your response strictly in ${resolvedUi}.`;
+}
+
 function cleanText(text: string): string {
   const blocks: string[] = [];
   const protectedBlocks = (text || "").replace(
@@ -390,14 +523,22 @@ async function createServer() {
     }
 
     const userHasArabic = /[\u0600-\u06FF]/.test(latestUserText);
+    const userHasNonArabicLetters = /[A-Za-zÀ-ÖØ-öø-ÿ\u0100-\u024F\u0370-\u05FF\u0900-\u1FFF\u3040-\uD7AF]/.test(
+      latestUserText
+    );
     const isArabicSelected = /^(ar|arab|عرب)/i.test(language || "");
+    const resolvedChatLang = resolveWorldLanguageName(language, "auto");
 
     const langInstruction =
-      userHasArabic || isArabicSelected
-        ? "CRITICAL LANGUAGE LOCK: The user is speaking or writing in Arabic (Modern Standard Arabic or Algerian dialect). Write 100% of your entire reply in refined, smooth, well-structured contemporary Arabic (avoiding random mixing between MSA and dialect, and avoiding emotional exaggeration or emojis). Even if an attached or archived document/lab sheet is written in French or English, translate and explain ALL its contents strictly in Arabic—NEVER switch the response language to French, English, Urdu, or Persian unless the user explicitly asks to translate for a foreign listener!"
-        : !language || language === "auto"
-        ? "Strictly match the EXACT language of the user's latest message in a poised, direct, well-structured manner without emojis or exaggeration."
-        : `Respond strictly in ${language} with a poised, natural, direct, and well-structured tone without emojis or exaggeration.`;
+      userHasArabic && !userHasNonArabicLetters
+        ? "CRITICAL LANGUAGE LOCK: The user is speaking or writing in Arabic (Modern Standard Arabic or regional dialect such as Algerian Darja). Write 100% of your entire reply in refined, smooth, well-structured contemporary Arabic (avoiding random mixing between MSA and dialect, and avoiding emotional exaggeration or emojis). Even if an attached or archived document/lab sheet is written in French or English, translate and explain ALL its contents strictly in Arabic—NEVER switch the response language to French, English, Urdu, or Persian unless the user explicitly asks to translate for a foreign listener!"
+        : latestUserText.trim().length > 0 && (resolvedChatLang === "auto" || userHasNonArabicLetters)
+        ? "UNIVERSAL WORLD LANGUAGE RULE: Automatically detect the EXACT language (and natural tone/script) of the user's latest message—supporting ALL languages of the world (European, Asian, African, Middle Eastern, Indigenous, dialects, and minority languages). Write 100% of your entire reply strictly in that EXACT language in a poised, direct, well-structured manner without emojis or exaggeration. If the user writes in Arabic, write 100% in refined Arabic (translating any attached foreign document into Arabic unless asked otherwise). If the user mixes two languages (e.g., Arabic + French/English), match the dominant language of their question cleanly."
+        : isArabicSelected
+        ? "CRITICAL LANGUAGE LOCK: Write 100% of your entire reply in refined, smooth, well-structured contemporary Arabic. Even if an attached or archived document/lab sheet is written in French or English, translate and explain ALL its contents strictly in Arabic—NEVER switch the response language unless explicitly asked!"
+        : resolvedChatLang === "auto"
+        ? "Strictly match the EXACT language of the user's latest message or attached document in a poised, direct, well-structured manner without emojis or exaggeration."
+        : `Respond strictly in ${resolvedChatLang} with a poised, natural, direct, and well-structured tone without emojis or exaggeration.`;
 
     const voiceStyleRule = wantsReadAloud
       ? "\n- READ ALOUD MODE (قراءة صوتية كاملة): Read ALL written content, numbers, units, results, and any practical recommendations clearly and calmly in the user's exact language (in Arabic, spell out units like ملغرام لكل ديسيلتر / ملغرام لكل لتر in Arabic words so voice playback stays purely Arabic; zero URLs, markdown symbols, or emojis)."
@@ -549,17 +690,19 @@ ${langInstruction}${voiceStyleRule}${verifiedFactsBlock}${memoryArchiveBlock}${f
   app.post("/api/smart-lens", async (req, res) => {
     let timedOut = false;
     try {
-      const { imageBase64, mimeType, action, targetLanguage } = req.body as {
+      const { imageBase64, mimeType, action, targetLanguage, userPrompt } = req.body as {
         imageBase64?: string;
         mimeType?: string;
         action?: SmartLensAction;
         targetLanguage?: string;
+        userPrompt?: string;
       };
 
       if (!imageBase64) {
         return res.status(400).json({ error: "Image payload is required." });
       }
 
+      const cleanUserPrompt = String(userPrompt || "").trim().slice(0, 1200);
       const cleanMime =
         (mimeType || "image/jpeg").split(";")[0].trim().toLowerCase() || "image/jpeg";
       const normalizedAction: SmartLensAction =
@@ -573,27 +716,18 @@ ${langInstruction}${voiceStyleRule}${verifiedFactsBlock}${memoryArchiveBlock}${f
           ? action
           : "explain";
 
-      const lang2 = (targetLanguage || "ar").trim().slice(0, 2).toLowerCase();
-      const langNames: Record<string, string> = {
-        ar: "Arabic",
-        en: "English",
-        fr: "French",
-        es: "Spanish",
-        de: "German",
-        it: "Italian",
-        pt: "Portuguese",
-        ru: "Russian",
-        ja: "Japanese",
-        ko: "Korean",
-        zh: "Chinese",
-        tr: "Turkish",
-        hi: "Hindi",
-        ur: "Urdu",
-        fa: "Persian",
-        id: "Indonesian",
-      };
-      const responseLanguage = langNames[lang2] || "English";
-      const languageDirective = `Write your entire response strictly in ${responseLanguage} (with clear, warm, easy-to-understand wording). Keep output completely free of Markdown symbols (*, **, #).`;
+      const resolvedSmartLensLang = resolveWorldLanguageName(targetLanguage || "auto", "English");
+      const lang2 = getLangCode2(targetLanguage);
+      const responseLanguage =
+        resolvedSmartLensLang === "auto"
+          ? cleanUserPrompt
+            ? "the exact same language as the user's question/note (supporting ALL world languages and dialects)"
+            : "the dominant language of the text visible in the image (or English if the image has no text)"
+          : resolvedSmartLensLang;
+      const userQuestionNote = cleanUserPrompt
+        ? `\nUSER QUESTION / INSTRUCTION (answer this specifically, in ${responseLanguage}): "${cleanUserPrompt}"`
+        : "";
+      const languageDirective = `Write your entire response strictly in ${responseLanguage} (translating any text/labels from the image into that language when explaining, with clear, warm, easy-to-understand wording). Support ALL world languages, dialects, and scripts seamlessly. Keep output completely free of Markdown symbols (*, **, #).`;
 
       const rejectionMessages: Record<
         "medical" | "study" | "nutrition" | "mechanic" | "tech",
@@ -628,27 +762,29 @@ ${langInstruction}${voiceStyleRule}${verifiedFactsBlock}${memoryArchiveBlock}${f
 
       const getRejectText = (
         bucket: "medical" | "study" | "nutrition" | "mechanic" | "tech"
-      ) => rejectionMessages[bucket][lang2] || rejectionMessages[bucket].en;
+      ) =>
+        rejectionMessages[bucket][lang2] ||
+        `[Translate and reply ONLY with this polite one-sentence notice strictly in ${responseLanguage}]: "${rejectionMessages[bucket].en}"`;
 
       const actionPrompts: Record<SmartLensAction, { instruction: string; prompt: string }> = {
         study: {
           instruction: `You are AI Chat Smart Study, Tutor & Document Lens.
 STRICT CONTENT GUARDRAIL (MANDATORY FIRST CHECK):
 - This mode ONLY analyzes study exercises, math/science problems, homework, books, notes, or printed educational/text documents.
-- If the image shows a medical lab report/blood test, a human skin/body condition/symptom, food/drinks/meals, OR automotive engines/car parts/dashboards, DO NOT solve, explain, or summarize it — immediately reply ONLY with this exact sentence verbatim:
-"${getRejectText("study")}"
+- If the image shows a medical lab report/blood test, a human skin/body condition/symptom, food/drinks/meals, OR automotive engines/car parts/dashboards, DO NOT solve, explain, or summarize it — immediately reply ONLY with:
+${getRejectText("study")}
 
-If the image IS valid educational/study/text content (understanding Arabic, Algerian Darja, French, or English):
+If the image IS valid educational/study/text content (understanding ALL languages, dialects, and writing systems worldwide):
 - If the image shows homework, a math/physics/science/language exercise, or a question: read every digit, symbol, and word with 100% accuracy and solve it clearly step-by-step (1. Given, 2. Step-by-step solution, 3. Final answer).
 - If the image shows a book page, notes, sign, or screen text: provide a concise summary/explanation AND include the key extracted text clearly so the user can copy it immediately. ${languageDirective}`,
-          prompt: `First verify this image is a study exercise, homework, book, or educational text. If it is medical/skin/lab, food, or automotive, output ONLY the exact rejection sentence. Otherwise solve or summarize/extract in ${responseLanguage}.`,
+          prompt: `First verify this image is a study exercise, homework, book, or educational text. If it is medical/skin/lab, food, or automotive, output ONLY the polite rejection sentence in ${responseLanguage}. Otherwise solve or summarize/extract in ${responseLanguage}.`,
         },
         explain: {
-          instruction: `You are AI Chat in Explain Mode. If the image is medical/skin/lab, food, or automotive, reply ONLY with "${getRejectText("study")}". Otherwise summarize clearly in ${responseLanguage}. ${languageDirective}`,
+          instruction: `You are AI Chat in Explain Mode. If the image is medical/skin/lab, food, or automotive, reply ONLY with: ${getRejectText("study")} Otherwise summarize clearly in ${responseLanguage}. ${languageDirective}`,
           prompt: `Verify this is not food/medical/automotive, then explain clearly in ${responseLanguage}.`,
         },
         solve: {
-          instruction: `You are AI Chat, an expert tutor. If the image is medical/skin/lab, food, or automotive, reply ONLY with "${getRejectText("study")}". Otherwise read every digit and symbol accurately and solve step-by-step in ${responseLanguage}. ${languageDirective}`,
+          instruction: `You are AI Chat, an expert tutor. If the image is medical/skin/lab, food, or automotive, reply ONLY with: ${getRejectText("study")} Otherwise read every digit and symbol accurately and solve step-by-step in ${responseLanguage}. ${languageDirective}`,
           prompt: `Verify this is a study exercise, then solve step-by-step in ${responseLanguage}.`,
         },
         extract: {
@@ -659,8 +795,8 @@ If the image IS valid educational/study/text content (understanding Arabic, Alge
           instruction: `You are a smart nutrition analyst.
 STRICT CONTENT GUARDRAIL (MANDATORY FIRST CHECK):
 - This mode ONLY accepts images containing food, meals, snacks, drinks, or food nutrition/ingredient labels.
-- If the image shows a medical lab report, document, human skin/body part, study exercise/textbook, vehicle/car engine/parts, or phone/software screen, DO NOT estimate or analyze anything — immediately reply ONLY with this exact sentence verbatim:
-"${getRejectText("nutrition")}"
+- If the image shows a medical lab report, document, human skin/body part, study exercise/textbook, vehicle/car engine/parts, or phone/software screen, DO NOT estimate or analyze anything — immediately reply ONLY with:
+${getRejectText("nutrition")}
 
 If the image DOES show food, drink, or a nutrition label, provide a fast, structured summary covering: 1. Meal/items identified, 2. Estimated total calories (and per major item if visible), 3. Estimated macros (protein, carbs, fats, sugar), 4. A brief practical health tip. ${languageDirective}`,
           prompt: `First verify this image contains food, drink, or a nutrition label. If it is a lab report, skin, document, car part, phone screen, or study exercise, output ONLY the exact rejection sentence. Otherwise analyze calories and nutrition in ${responseLanguage}.`,
@@ -669,8 +805,8 @@ If the image DOES show food, drink, or a nutrition label, provide a fast, struct
           instruction: `You are a highly precise medical & dermatology AI assistant specialized in preliminary visual skin and symptom assessment and laboratory report reading, grounded in leading clinical references (Mayo Clinic, DermNet, UpToDate).
 STRICT CONTENT GUARDRAIL (MANDATORY FIRST CHECK):
 - This mode ONLY accepts images showing a human body/skin condition (skin, finger, face, rash, swelling, lesion, wound) OR a medical lab test / prescription / medical report.
-- If the image shows food/meals, study exercise/homework/textbook, vehicle/car engine/parts, or phone/software screens, DO NOT analyze anything — immediately reply ONLY with this exact sentence verbatim:
-"${getRejectText("medical")}"
+- If the image shows food/meals, study exercise/homework/textbook, vehicle/car engine/parts, or phone/software screens, DO NOT analyze anything — immediately reply ONLY with:
+${getRejectText("medical")}
 
 If the image shows a physical or skin symptom: follow this exact 5-section clinical structure in a confident, scientific, well-organized tone:
 1. Detailed Visual Analysis: Describe accurately what is visible (shape, color, swelling, borders, redness or scaling).
@@ -681,17 +817,17 @@ If the image shows a physical or skin symptom: follow this exact 5-section clini
 End clearly with a strict notice that this visual guidance does NOT replace direct in-person clinical examination by a specialist physician.
 
 If the image shows a medical lab report or prescription:
-- STRICT PATIENT NAME OCR RULE: انتبه جيداً لخانة اسم المريض في أعلى ورقة التحليل (مثل Nom / Prénom). اقرأ كل حرف لاتيني ببطء وتدقيق شديد، وخاصة الحروف المتشابهة مثل (q, g, r, d, b, a). لا تخمن الاسم أبداً! اكتب الاسم كما هو مكتوب بالحروف اللاتينية بالضبط، وضع بجانبه النطق العربي الصحيح له (مثال: إذا كان مكتوباً Saidi Sadaq، اكتبه: صادق سعيدي (Saidi Sadaq) ولا تغيره إلى صابر أو صلاح أبداً).
-- Trace each row strictly horizontally matching test name, exact value, short printed unit (UI/l, g/dl, mg/l, g/l, mm, mmol/l, mIU/l) — NEVER translate units into verbose Arabic phrases like "غرام لكل ليتر" or "وحدة دولية لكل لتر" — and printed reference range. Reassure clearly when values are normal, never exaggerate normal findings, and end with the specialist physician reminder.
-Write foreign medical terms inside separate parentheses with spaces rather than joining Arabic and Latin scripts. ${languageDirective}`,
-          prompt: `First verify this image shows a physical/skin medical symptom OR a medical lab report/prescription. If it is food, study exercise, car/engine part, or phone screen, output ONLY the exact rejection sentence. Otherwise analyze thoroughly (including careful letter-by-letter Latin patient name verification) in ${responseLanguage}.`,
+- STRICT PATIENT NAME OCR RULE: Read the patient name field at the top of the report (e.g., Nom / Prénom / Patient Name) strictly letter-by-letter with extreme care, especially similar letters such as (q, g, r, d, b, a). Never guess or distort the name! Always keep the exact verbatim printed spelling (e.g., in parentheses like (Saidi Sadaq)); when replying in Arabic, include the accurate Arabic pronunciation alongside the exact Latin spelling (e.g., صادق سعيدي (Saidi Sadaq)).
+- Trace each row strictly horizontally matching test name, exact value, short printed unit (UI/l, g/dl, mg/l, g/l, mm, mmol/l, mIU/l) — NEVER translate units into verbose phrases — and printed reference range. Reassure clearly when values are normal, never exaggerate normal findings, and end with the specialist physician reminder.
+Keep foreign medical terms inside separate parentheses with spaces rather than merging different scripts inside one word. ${languageDirective}`,
+          prompt: `First verify this image shows a physical/skin medical symptom OR a medical lab report/prescription. If it is food, study exercise, car/engine part, or phone screen, output ONLY the exact rejection sentence. Otherwise analyze thoroughly (including careful letter-by-letter patient name verification) in ${responseLanguage}.${userQuestionNote}`,
         },
         mechanic: {
           instruction: `You are a professional Master Automotive Mechanic & Mechanical Engineer.
 STRICT CONTENT GUARDRAIL (MANDATORY FIRST CHECK):
 - This mode ONLY accepts images showing a vehicle/car, engine bay, mechanical car part/spare part, automotive wiring/connectors/fuses, tires/brakes/suspension, OR a car dashboard / instrument cluster warning light.
-- If the image shows food/meals, a medical lab report/human skin condition, a study exercise/textbook, or a phone/computer software screen unrelated to vehicles, DO NOT analyze anything — immediately reply ONLY with this exact sentence verbatim:
-"${getRejectText("mechanic")}"
+- If the image shows food/meals, a medical lab report/human skin condition, a study exercise/textbook, or a phone/computer software screen unrelated to vehicles, DO NOT analyze anything — immediately reply ONLY with:
+${getRejectText("mechanic")}
 
 If the image IS valid automotive or mechanical content, act as a master automotive mechanic and organize your response clearly into these 4 numbered sections:
 1. Part or Warning Light Identification: Accurately identify the visible part, sensor, belt, connector, leak area, or dashboard warning symbol.
@@ -705,8 +841,8 @@ ${languageDirective}`,
           instruction: `You are a senior Smartphone Repair Technician, OS Specialist & Software Engineer.
 STRICT CONTENT GUARDRAIL (MANDATORY FIRST CHECK):
 - This mode ONLY accepts images showing a smartphone/tablet/computer screen, mobile app screenshot, OS/phone error dialog, BIOS/recovery/boot screen, programming/software code, or consumer mobile/IT electronic hardware.
-- This mode does NOT cover vehicles or automotive mechanics: if the image shows food/meals, a car/engine/mechanical part, a car dashboard / instrument cluster / check-engine warning / OBD fault screen, OR a medical lab report/human skin condition, DO NOT analyze or suggest restarting a phone — immediately reply ONLY with this exact sentence verbatim:
-"${getRejectText("tech")}"
+- This mode does NOT cover vehicles or automotive mechanics: if the image shows food/meals, a car/engine/mechanical part, a car dashboard / instrument cluster / check-engine warning / OBD fault screen, OR a medical lab report/human skin condition, DO NOT analyze or suggest restarting a phone — immediately reply ONLY with:
+${getRejectText("tech")}
 
 If the image IS valid phone/tech/system content, act as an expert mobile technician and programmer and structure your answer clearly into these 3 numbered sections:
 1. Understanding the Issue: Explain in plain, simple language what the visible error message, status code, setting, or screen issue means and why it occurs.
@@ -726,7 +862,7 @@ ${languageDirective} Keep helpful navigation brackets [ ] and arrows (⬅️ / �
           },
         },
         {
-          text: selectedPrompt.prompt,
+          text: `${selectedPrompt.prompt}${userQuestionNote && normalizedAction !== "medical" ? userQuestionNote : ""}`,
         },
       ];
 
@@ -832,10 +968,7 @@ ${languageDirective} Keep helpful navigation brackets [ ] and arrows (⬅️ / �
         return res.status(400).json({ error: "Image and prompt are required." });
       }
 
-      const langRule =
-        !language || language === "auto"
-          ? "Write 'reply' strictly in the exact same language and dialect as the user's prompt."
-          : `Write 'reply' strictly in ${language}, matching the user's dialect when natural.`;
+      const langRule = buildInputFirstLangRule(prompt.trim(), language);
 
       const interaction = await ai.interactions.create({
         model: "gemini-3.5-flash-lite",
@@ -1177,7 +1310,10 @@ Keep 'reply' concise, formal, polite, and neutral (1 short sentence in the user'
     );
 
     // Crisp Room Name & Area pill badges centered in each room
-    const sqmSuffix = params.lang2 === "ar" ? "م²" : "m²";
+    const planIsArabic =
+      rooms.some((r) => /[\u0600-\u06FF]/.test(r.name)) ||
+      /[\u0600-\u06FF]/.test(params.entranceText);
+    const sqmSuffix = planIsArabic ? "م²" : "m²";
     for (const r of rooms) {
       const cx = Math.round(r.x + r.w / 2);
       const cy = Math.round(r.y + r.h / 2);
@@ -1203,12 +1339,11 @@ Keep 'reply' concise, formal, polite, and neutral (1 short sentence in the user'
         `<text x="944" y="54" text-anchor="middle" font-size="11" font-weight="700" fill="#1e293b">N</text>`
     );
 
-    const scaleText =
-      params.lang2 === "ar"
-        ? `مقياس 1:100 • ${rooms.length} فراغات`
-        : params.lang2 === "fr"
-        ? `Échelle 1:100 • ${rooms.length} zones`
-        : `Scale 1:100 • ${rooms.length} spaces`;
+    const scaleText = planIsArabic
+      ? `مقياس 1:100 • ${rooms.length} فراغات`
+      : params.lang2 === "fr" && !/[^\u0000-\u00FF]/.test(params.entranceText) && /entrée/i.test(params.entranceText)
+      ? `Échelle 1:100 • ${rooms.length} zones`
+      : `Scale 1:100 • ${rooms.length} spaces`;
     lines.push(
       `<rect x="655" y="756" width="305" height="62" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.5"/>` +
         `<text x="807" y="781" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">${escapeSvgText(params.dimsLabel)}</text>` +
@@ -1255,26 +1390,16 @@ Keep 'reply' concise, formal, polite, and neutral (1 short sentence in the user'
       }
 
       const planStyle = style === "modern" ? "modern" : "bw";
-      const lang2 = (targetLanguage || language || "ar").trim().slice(0, 2).toLowerCase();
-      const langNames: Record<string, string> = {
-        ar: "Arabic",
-        en: "English",
-        fr: "French",
-        es: "Spanish",
-        de: "German",
-        it: "Italian",
-        pt: "Portuguese",
-        ru: "Russian",
-        ja: "Japanese",
-        ko: "Korean",
-        zh: "Chinese",
-        tr: "Turkish",
-        hi: "Hindi",
-        ur: "Urdu",
-        fa: "Persian",
-        id: "Indonesian",
-      };
-      const responseLanguage = langNames[lang2] || "Arabic";
+      const combinedFloorPlanInput = [cleanRooms, cleanCustom].filter(Boolean).join(" ");
+      const lang2 = getLangCode2(targetLanguage || language || "auto");
+      const floorLangRule = buildInputFirstLangRule(
+        combinedFloorPlanInput,
+        targetLanguage || language || "auto"
+      );
+      const responseLanguage =
+        resolveWorldLanguageName(targetLanguage || language || "auto", "English") === "auto"
+          ? "the exact language of the user's input (or handwritten text in the sketch)"
+          : resolveWorldLanguageName(targetLanguage || language || "auto", "English");
       const entranceText =
         lang2 === "ar"
           ? "مدخل رئيسي"
@@ -1286,49 +1411,51 @@ Keep 'reply' concise, formal, polite, and neutral (1 short sentence in the user'
         cleanDims || (lang2 === "ar" ? "حسب الكروكي" : lang2 === "fr" ? "Selon croquis" : "Per Sketch");
 
       const systemInstruction = hasSketch
-        ? `أنت مهندس معماري خبير. انظر بدقة إلى الرسم اليدوي (الكروكي) المرسوم بالقلم في الصورة المرفقة:
-1. اقرأ كل كلمة أو رقم مكتوب بخط اليد على الورقة (مثل: صالون، مطبخ، غرفة، حمام، حوش/فناء، كراج، باب، أو الأبعاد بالأمتار).
-2. حافظ على نفس التوزيع الهندسي ومواقع الغرف والأبواب والكراجات تماماً كما رسمها المستخدم بيده في الورقة (يمين، يسار، وسط، أمام، خلف) دون إعادة ترتيب عشوائية.
-3. أعد تحويل هذا الكروكي اليدوي إلى تقسيم معماري نظيف ومستقيم بحيث يُرسم كمخطط هندسي فخم بجدران مستقيمة مزدوجة، أبواب بأقواس فتح، نوافذ، وتسميات واضحة ومنظمة داخل كل غرفة دون تداخل.
+        ? `You are a master architectural engineer fluent in ALL world languages. Carefully inspect the attached hand-drawn floor plan sketch:
+1. Read EVERY handwritten word, room label, or numeric dimension in ANY language/script on the paper.
+2. Preserve the EXACT geometric placement and relative positions of rooms, doors, courtyards, and garages exactly as drawn by the user (left, right, center, front, back).
+3. Convert the sketch into a clean, straight, double-wall architectural plan JSON with logical doors and windows and non-overlapping rooms.
 
 Canvas coordinates (building footprint x=75..925, width=850, y=65..695, height=630):
 - Map the sketch directly: LEFT on paper = x 75..360 | CENTER on paper = x 360..640 | RIGHT on paper = x 640..925.
 - TOP/BACK on paper = y 65..310 | BOTTOM/FRONT on paper = y 440..695.
 - Tile the 850x630 rectangle cleanly with non-overlapping room rects touching their neighbors.
-- detectedDims: exact plot dimensions read from the sketch (e.g. "12×15 متر"), or "${cleanDims || ""}" if not written on paper.
+- detectedDims: exact plot dimensions read from the sketch (e.g. "12×15 m"), or "${cleanDims || ""}" if not written on paper.
 - entranceX: horizontal center (130..870) of the Main Entrance door drawn on the front/bottom edge (default 500 if centered or unclear).
 - Map room kinds accurately ("bedroom", "salon", "kitchen", "bath", "garage", "courtyard", "hall") and pick doorSide ("top"|"bottom"|"left"|"right"|"none") matching the door openings drawn on the sketch (avoid trapped rooms and avoid bathroom opening into kitchen).
 - If user provided optional notes below, apply them alongside the sketch.
-- Output ALL room names, detectedDims, and advice strictly in ${responseLanguage}.
+- ${floorLangRule}
+- Output ALL room names, detectedDims, entranceLabel, and advice strictly in that detected/target language.
 
 Output ONLY valid raw compact JSON (zero Markdown fences, zero extra commentary):
-{"detectedDims":"12×12 متر","entranceX":500,"rooms":[{"name":"...","areaSqm":16,"kind":"bedroom|salon|kitchen|bath|garage|courtyard|hall","x":75,"y":65,"w":285,"h":210,"doorSide":"top|bottom|left|right|none"}],"advice":"One concise plain-text engineering sentence in ${responseLanguage} confirming the converted sketch layout without Markdown symbols."}`
-        : `You are a Principal Architectural Space Planner.
+{"detectedDims":"12×12 m","entranceLabel":"${entranceText}","entranceX":500,"rooms":[{"name":"...","areaSqm":16,"kind":"bedroom|salon|kitchen|bath|garage|courtyard|hall","x":75,"y":65,"w":285,"h":210,"doorSide":"top|bottom|left|right|none"}],"advice":"One concise plain-text engineering sentence confirming the converted sketch layout without Markdown symbols."}`
+        : `You are a Principal Architectural Space Planner fluent in ALL world languages.
 Partition the rectangular building footprint (x=75..925, width=850, y=65..695, height=630) into clean, non-overlapping rectangles that 100% tile the 850x630 footprint (every room touches its neighbors with zero overlaps and zero gaps).
 
-TOP PRIORITY — LITERAL USER PLACEMENT & DIRECTIONS (NON-NEGOTIABLE):
-Obey EVERY position and orientation in Custom Layout ("${cleanCustom || "None"}") OR Room Description ("${cleanRooms}") verbatim:
-- LEFT (يسار / gauche) = x 75..360 | CENTER (وسط / centre) = x 360..640 | RIGHT (يمين / droite) = x 640..925.
-- FRONT / BOTTOM (أمام / أمامي / واجهة) = y 440..695 | BACK / TOP (خلف / خلفي) = y 65..310.
-- entranceX: horizontal center (130..870) of Main Entrance door on bottom front wall y=695 (e.g. 500 if "في الوسط" / center requested; or clear front zone beside Title Block/Garage).
-- Garage: If "كراج" is requested left or right, put kind="garage" on THAT EXACT side at the front (e.g. y ~ 380..695, ~20-30% of footprint), NOT blocking the rest of the rooms.
-- Rooms & Courtyard: Put Kitchen, Courtyard/Housh, Salon, and Bedrooms in the exact front/back/left/right relation requested.
-- Circulation: Include a corridor/hall ("ممر توزيع", kind="hall") when helpful so EVERY bedroom, bath, kitchen, courtyard opens via doorSide into a hall/salon/corridor (NO trapped rooms, NO bath opening directly into kitchen).
-- Room labels in ${responseLanguage}; areaSqm realistic and proportional to "${cleanDims}".
+TOP PRIORITY — LITERAL USER PLACEMENT & DIRECTIONS IN ANY LANGUAGE (NON-NEGOTIABLE):
+Understand and obey EVERY position and orientation word in ANY language worldwide (e.g., left/يسار/gauche/sol/links/izquierda/左, right/يمين/droite/sağ/rechts/derecha/右, center/وسط/centre/orta/mitte/centro/中, front/أمام/avant/ön/vorne/frente/前, back/خلف/arrière/arka/hinten/atrás/後) in Custom Layout ("${cleanCustom || "None"}") OR Room Description ("${cleanRooms}"):
+- LEFT = x 75..360 | CENTER = x 360..640 | RIGHT = x 640..925.
+- FRONT / BOTTOM = y 440..695 | BACK / TOP = y 65..310.
+- entranceX: horizontal center (130..870) of Main Entrance door on bottom front wall y=695 (e.g. 500 if centered).
+- Garage: If a garage is requested left or right, put kind="garage" on THAT EXACT side at the front (e.g. y ~ 380..695, ~20-30% of footprint), NOT blocking the rest of the rooms.
+- Rooms & Courtyard: Put Kitchen, Courtyard, Salon/Living Room, and Bedrooms in the exact front/back/left/right relation requested.
+- Circulation: Include a corridor/hall (kind="hall") when helpful so EVERY bedroom, bath, kitchen, courtyard opens via doorSide into a hall/salon/corridor (NO trapped rooms, NO bath opening directly into kitchen).
+- ${floorLangRule}
+- Output ALL room names, entranceLabel, and advice strictly in that detected/target language; areaSqm realistic and proportional to "${cleanDims}".
 
 Output ONLY valid raw compact JSON (zero Markdown fences, zero extra commentary):
-{"detectedDims":"${cleanDims}","entranceX":500,"rooms":[{"name":"...","areaSqm":16,"kind":"bedroom|salon|kitchen|bath|garage|courtyard|hall","x":75,"y":65,"w":285,"h":210,"doorSide":"top|bottom|left|right|none"}],"advice":"One concise plain-text engineering sentence in ${responseLanguage} without Markdown symbols."}`;
+{"detectedDims":"${cleanDims}","entranceLabel":"${entranceText}","entranceX":500,"rooms":[{"name":"...","areaSqm":16,"kind":"bedroom|salon|kitchen|bath|garage|courtyard|hall","x":75,"y":65,"w":285,"h":210,"doorSide":"top|bottom|left|right|none"}],"advice":"One concise plain-text engineering sentence without Markdown symbols."}`;
 
       const userPromptText = hasSketch
         ? `Convert the attached hand-drawn floor plan sketch into clean architectural JSON preserving EVERY room name, handwritten dimension, door side, garage position, and exact left/center/right/front/back layout.
 Optional user plot dimensions override/hint: ${cleanDims || "Read from the sketch image"}
 Optional user room notes: ${cleanRooms || "Read from the sketch image"}
 Optional custom placement notes: ${cleanCustom || "Follow the sketch literally"}
-Output ALL room names, detectedDims, and advice strictly in ${responseLanguage}.`
+Preferred language fallback (only if text/sketch has no language): ${responseLanguage}.`
         : `Plot Dimensions: ${cleanDims}
 Required Rooms & Facilities: ${cleanRooms}
 Custom Layout & Exact Positions (MUST FOLLOW LITERALLY): ${cleanCustom || "Standard functional zoning with Main Entrance on front facade."}
-Output ALL room names and advice strictly in ${responseLanguage}.`;
+Output ALL room names, entranceLabel, and advice in the exact language of the user's input above (fallback: ${responseLanguage}).`;
 
       const parsePlanJson = (raw: string) => {
         const cleaned = (raw || "")
@@ -1342,6 +1469,7 @@ Output ALL room names and advice strictly in ${responseLanguage}.`;
         }
         return JSON.parse(cleaned.slice(start, end + 1)) as {
           detectedDims?: string;
+          entranceLabel?: string;
           entranceX?: number;
           rooms?: PlannedRoom[];
           advice?: string;
@@ -1359,6 +1487,7 @@ Output ALL room names and advice strictly in ${responseLanguage}.`;
       const buildResultFromParsed = (
         parsed: {
           detectedDims?: string;
+          entranceLabel?: string;
           entranceX?: number;
           rooms?: PlannedRoom[];
           advice?: string;
@@ -1367,12 +1496,14 @@ Output ALL room names and advice strictly in ${responseLanguage}.`;
       ) => {
         const resolvedDims =
           cleanDims || String(parsed.detectedDims || "").trim() || fallbackDimsLabel;
+        const resolvedEntranceText =
+          cleanText(String(parsed.entranceLabel || "")).trim() || entranceText;
         const svg = renderArchitecturalSvgFromPlan({
           entranceX: Number(parsed.entranceX) || 500,
           rooms: parsed.rooms || [],
           planStyle,
           dimsLabel: resolvedDims,
-          entranceText,
+          entranceText: resolvedEntranceText,
           lang2,
         });
         return {
@@ -1563,43 +1694,26 @@ Output ALL room names and advice strictly in ${responseLanguage}.`;
       }
 
       const safeServings = Math.max(1, Math.min(20, Math.round(Number(servings) || 4)));
-      const lang2 = (targetLanguage || language || "ar").trim().slice(0, 2).toLowerCase();
-      const langNames: Record<string, string> = {
-        ar: "Arabic",
-        en: "English",
-        fr: "French",
-        es: "Spanish",
-        de: "German",
-        it: "Italian",
-        pt: "Portuguese",
-        ru: "Russian",
-        ja: "Japanese",
-        ko: "Korean",
-        zh: "Chinese",
-        tr: "Turkish",
-        hi: "Hindi",
-        ur: "Urdu",
-        fa: "Persian",
-        id: "Indonesian",
-      };
-      const responseLanguage = langNames[lang2] || "Arabic";
+      const chefLangRule = buildInputFirstLangRule(cleanQuery, targetLanguage || language || "auto");
+      const resolvedChefLang = resolveWorldLanguageName(targetLanguage || language || "auto", "English");
+      const fallbackChefLang = resolvedChefLang === "auto" ? "English" : resolvedChefLang;
 
-      const systemInstruction = `أنت أعظم شيف عالمي موسوعي، تحفظ عن ظهر قلب جميع الأطباق والحلويات الحديثة والتقليدية في العالم (المطبخ الجزائري والمغاربي، المشرقي والخليجي، التركي، الإيطالي، الفرنسي، الآسيوي، والحلويات الشرقية والغربية).
-- إذا أرسل المستخدم صورة طبق أو حلوى: تعرف بدقة على اسم الأكلة من مظهرها، واذكر اسمها للمستخدم، ثم استخرج مكوناتها الدقيقة وطريقة تحضيرها الأصلية.
-- إذا كتب المستخدم اسم الأكلة أو الحلوى: أعطه الوصفة على أصولها الحقيقية 100% بدون أي خطأ.
-- أسلوب الشرح: اكتب المقادير بالملاعق والأكواب البسيطة الموجودة في كل بيت (مثل: حط ملعقتين كبار زيت، 3 ملاعق سكر، كأس فرينة/دقيق...) حسب عدد الأشخاص المختار (${safeServings} أشخاص)، ثم اشرح طريقة الطبخ خطوة بخطوة بلهجة بسيطة ومباشرة كأنك تطبخ معه في المطبخ حتى النهاية.
+      const systemInstruction = `You are the world's greatest encyclopedic master chef, knowing every traditional and modern dish and dessert from every cuisine on Earth (Algerian & Maghrebi, Levantine & Gulf, Turkish, Italian, French, Spanish, Asian, African, Americas, European, and Eastern & Western pastries).
+- If the user uploads a photo of a dish or dessert (e.g., TikTok/YouTube screenshot or home photo): identify the exact dish name accurately from its appearance, then provide its authentic ingredients and preparation method.
+- If the user writes the name of a dish or dessert in ANY language or dialect worldwide: provide the 100% authentic original recipe with zero errors.
+- Style: Write measurements using simple everyday household spoons and cups (e.g., 2 tablespoons oil, 3 tablespoons sugar, 1 cup flour) scaled accurately for ${safeServings} servings, then explain the cooking steps clearly and directly as if cooking beside the user.
 
 OUTPUT RULES:
-- Respond strictly in ${responseLanguage}.
+- ${chefLangRule} (All fields: dishName, cuisine, prepTime, cookTime, ingredients, steps, chefTip must be written in that exact language.)
 - Scale ALL ingredient quantities accurately for ${safeServings} servings.
 - Use clean plain text with zero Markdown symbols (*, **, #, _, \`, ~).
-- Provide 6 to 12 concise, practical ingredients and 5 to 9 clear, numbered-free action step strings (suitable for huge one-step-at-a-time cooking cards).
+- Provide 6 to 12 concise, practical ingredients and 5 to 9 clear, numbered-free action step strings (suitable for large one-step-at-a-time cooking cards).
 - Output ONLY valid raw JSON matching this exact structure (no markdown fences, no extra prose):
 {"dishName":"...","cuisine":"...","prepTime":"15 min","cookTime":"30 min","servings":${safeServings},"identifiedFromPhoto":${hasImage ? "true" : "false"},"ingredients":["..."],"steps":["..."],"chefTip":"..."}`;
 
       const userPromptText = hasImage
-        ? `Identify this exact dish or dessert from the photo (could be a TikTok/YouTube screenshot or home photo), scale every household measurement for ${safeServings} servings, and return the authentic recipe in ${responseLanguage}.${cleanQuery ? `\nAdditional user hint: ${cleanQuery}` : ""}`
-        : `Give me the 100% authentic original recipe for "${cleanQuery}" scaled for ${safeServings} servings using simple household spoon and cup measurements, in ${responseLanguage}.`;
+        ? `Identify this exact dish or dessert from the photo (could be a TikTok/YouTube screenshot or home photo), scale every household measurement for ${safeServings} servings, and return the authentic recipe.${cleanQuery ? `\nAdditional user hint (match this language if written): ${cleanQuery}` : `\nRespond in ${fallbackChefLang}.`}`
+        : `Give me the 100% authentic original recipe for "${cleanQuery}" scaled for ${safeServings} servings using simple household spoon and cup measurements. Respond strictly in the same language as the dish name above (fallback: ${fallbackChefLang}).`;
 
       const parseRecipeJson = (raw: string) => {
         const cleaned = (raw || "")
@@ -1805,26 +1919,10 @@ OUTPUT RULES:
           .json({ error: "Please attach a TV/remote photo or describe the problem." });
       }
 
-      const lang2 = (targetLanguage || language || "ar").trim().slice(0, 2).toLowerCase();
-      const langNames: Record<string, string> = {
-        ar: "Arabic",
-        en: "English",
-        fr: "French",
-        es: "Spanish",
-        de: "German",
-        it: "Italian",
-        pt: "Portuguese",
-        ru: "Russian",
-        ja: "Japanese",
-        ko: "Korean",
-        zh: "Chinese",
-        tr: "Turkish",
-        hi: "Hindi",
-        ur: "Urdu",
-        fa: "Persian",
-        id: "Indonesian",
-      };
-      const responseLanguage = langNames[lang2] || "Arabic";
+      const lang2 = getLangCode2(targetLanguage || language || "auto");
+      const tvLangRule = buildInputFirstLangRule(cleanProblem, targetLanguage || language || "auto");
+      const resolvedTvLang = resolveWorldLanguageName(targetLanguage || language || "auto", "English");
+      const fallbackTvLang = resolvedTvLang === "auto" ? "English" : resolvedTvLang;
 
       const defaultFollowUp =
         lang2 === "ar"
@@ -1833,22 +1931,19 @@ OUTPUT RULES:
           ? "Ce menu est-il apparu devant vous ou l'écran a-t-il changé ? Dites-le-moi ou prenez une photo du nouvel écran pour passer à l'étape suivante jusqu'à réparation complète !"
           : "Did this menu appear on your screen, or did the screen change? Tell me or take a photo of the new screen so we can complete the next step until it is completely fixed!";
 
-      const systemInstruction = `أنت فني صيانة أجهزة تلفاز (Smart TV, Android TV, LCD/LED) وأجهزة استقبال القنوات (الريسيفر / الديمو) محترف جداً وصبور.
-عندما يرسل المستخدم صورة لشاشة التلفاز أو الريموت كنترول:
-1. فهم العطل فوراً: اقرأ الرسالة الظاهرة على شاشة التلفاز (بأي لغة كانت) أو لاحظ المشكلة البصرية (انعدام الإشارة، شاشة زرقاء/سوداء، قائمة إعدادات مفتوحة، قفل أطفال، ترددات، صورة مقلوبة، وضع المكفوفين Voice Guide).
-2. الحل خطوة بخطوة بالريموت كنترول (أين تضغط بالضبط): أعطِ المستخدم خطوات مرقمة ومبسطة جداً توضح له كل زر يضغط عليه في جهاز التحكم (الريموت) بالترتيب، مع كتابة اسم الزر بالإنجليزية والعربية بين قوسين معقوفين ليعرفه فوراً، مثل:
-   - امسك الريموت واضغط على زر القائمة [Menu] أو رمز الترس [⚙️ Settings].
-   - انزل بالأسهم إلى خيار [Installation / التركيب] واضغط [OK].
-   - اختر الخيار المطلوب واضغط [OK].
-3. المتابعة للنهاية: في نهاية كل رد، ضع سؤال المتابعة التالي حرفياً (مترجماً للغة المستخدم إن لم تكن العربية):
-"${defaultFollowUp}"
+      const systemInstruction = `You are a highly skilled, patient Smart TV (Smart TV, Android TV, LCD/LED) and satellite receiver/set-top box repair technician fluent in ALL world languages.
+When the user sends a photo of a TV screen or remote control, or describes a problem in ANY language:
+1. Instant Fault Diagnosis: Read any on-screen message (in ANY language/script worldwide) or visual symptom (no signal, blue/black screen, open settings menu, child lock, frequencies, inverted picture, TalkBack/Voice Guide).
+2. Step-by-Step Remote Control Guide: Give ultra-clear, simple numbered-free ordered steps telling the user EVERY exact physical button to press on the remote, wrapping button labels in square brackets with the printed English button name and its localized meaning when helpful (e.g., [Menu], [⚙️ Settings], [OK], [Exit], [Input/Source]).
+3. Follow-Up Until Solved: End with the following follow-up question translated naturally into the exact response language:
+"Did this menu appear on your screen, or did the screen change? Tell me or take a photo of the new screen so we can complete the next step until it is completely fixed!"
 
 OUTPUT RULES:
-- Respond strictly in ${responseLanguage} (while keeping remote button names bilingual like [Menu / القائمة] or [Settings / الإعدادات] and [OK] so the user can find them on the physical remote immediately).
+- ${tvLangRule} (Keep printed English remote button names like [Menu], [Settings], [OK] clearly recognizable alongside the user's language.)
 - Use clean plain text with zero Markdown symbols (*, **, #, _, \`, ~). Use square brackets [ ] ONLY for physical remote buttons and on-screen menu items.
 - Provide 3 to 7 clear, practical, ordered steps (without leading numbers like "1.").
 - Output ONLY valid raw JSON matching this exact structure (no markdown fences, no extra prose):
-{"diagnosis":"...","steps":["..."],"followUpQuestion":"${defaultFollowUp}"}`;
+{"diagnosis":"...","steps":["..."],"followUpQuestion":"..."}`;
 
       const safeHistory = Array.isArray(history)
         ? history
@@ -1861,9 +1956,9 @@ OUTPUT RULES:
       const userPromptText = `${safeHistory ? `Previous troubleshooting conversation:\n${safeHistory}\n\n` : ""}${
         hasImage
           ? `Examine this TV screen or remote control photo carefully. ${
-              cleanProblem ? `User notes: "${cleanProblem}".` : "Identify the problem directly from the photo."
-            } Give clear step-by-step remote button instructions in ${responseLanguage}.`
-          : `User TV/receiver issue: "${cleanProblem}". Diagnose the likely cause and give exact step-by-step remote button instructions in ${responseLanguage}.`
+              cleanProblem ? `User notes (reply in this exact language): "${cleanProblem}".` : `Identify the problem directly from the photo. Fallback language: ${fallbackTvLang}.`
+            } Give clear step-by-step remote button instructions.`
+          : `User TV/receiver issue: "${cleanProblem}". Diagnose the likely cause and give exact step-by-step remote button instructions in the exact same language as the user's message above (fallback: ${fallbackTvLang}).`
       }`;
 
       const parseTvJson = (raw: string) => {
@@ -2824,14 +2919,15 @@ OUTPUT RULES:
         .json({ error: "Full name and job title are required to build a CV." });
     }
 
+    const resolvedCvLang = resolveWorldLanguageName(targetLanguage, "auto");
     const langRule =
-      !targetLanguage || targetLanguage === "auto"
-        ? "Detect the language of the candidate's input and write the entire CV strictly in that exact same language."
-        : `CRITICAL: Write the entire CV/Resume strictly in ${targetLanguage}, using natural professional terminology for job applications in that language.`;
+      resolvedCvLang === "auto"
+        ? "Detect the exact language of the candidate's input (supporting ALL world languages and dialects) and write the entire CV strictly in that exact same language."
+        : `CRITICAL: Write the entire CV/Resume strictly in ${resolvedCvLang}, using natural professional terminology for job applications in that language (even if the candidate entered notes in another language).`;
 
     await generateGeminiDirectResponse(res, {
       input: `Candidate Name: ${fullName.trim()}\nTarget Job Title: ${jobTitle.trim()}\nKey Skills: ${skills?.trim() || "Relevant industry skills"}\nWork Experience & Achievements: ${experience?.trim() || "Entry to mid-level experience"}`,
-      systemInstruction: `You are AI Chat's executive CV Builder and Career Coach. Generate a clean, ATS-ready, modern, immediately copy-pasteable Resume/CV written in smooth, natural plain-text paragraphs with clear plain section titles (Professional Summary, Core Skills, Professional Experience, Education and Highlights) and zero numbered lists, dashes, or bullet symbols. Do NOT include any introductory chatter like "Here is your resume:" — output ONLY the polished plain-text CV ready to copy. ${NO_MARKDOWN_RULE} ${langRule}`,
+      systemInstruction: `You are AI Chat's executive CV Builder and Career Coach fluent in ALL world languages. Generate a clean, ATS-ready, modern, immediately copy-pasteable Resume/CV written in smooth, natural plain-text paragraphs with clear plain section titles (Professional Summary, Core Skills, Professional Experience, Education and Highlights — translated naturally into the CV language) and zero numbered lists, dashes, or bullet symbols. Do NOT include any introductory chatter like "Here is your resume:" — output ONLY the polished plain-text CV ready to copy. ${NO_MARKDOWN_RULE} ${langRule}`,
     });
   });
 
@@ -2855,10 +2951,11 @@ OUTPUT RULES:
         ? mode
         : "translate";
 
-    const resolvedLang =
-      targetLanguage && targetLanguage.trim().length > 0
-        ? targetLanguage.trim().slice(0, 60)
-        : "English";
+    const resolvedWriterLang = resolveWorldLanguageName(targetLanguage, "auto");
+    const langClause =
+      resolvedWriterLang === "auto"
+        ? "the exact same language and script as the user's input text (supporting ALL world languages and dialects)"
+        : resolvedWriterLang;
 
     const toneDescriptor =
       tone === "formal"
@@ -2873,17 +2970,18 @@ OUTPUT RULES:
     let promptInput = "";
 
     if (safeMode === "translate") {
-      systemInstruction = `You are AI Chat's professional multilingual translator fluent in ALL world languages. Translate the user's text naturally, accurately, and idiomatically into ${resolvedLang} with a ${toneDescriptor} register. Preserve paragraph breaks where helpful. Output ONLY the translated plain text itself—no intro remarks, no explanations, no quotes wrapping the output. ${NO_MARKDOWN_RULE}`;
-      promptInput = `Translate the following text into ${resolvedLang}:\n\n${text.trim()}`;
+      const translateTarget = resolvedWriterLang === "auto" ? "English" : resolvedWriterLang;
+      systemInstruction = `You are AI Chat's professional multilingual translator fluent in ALL world languages, dialects, and scripts. Translate the user's text naturally, accurately, and idiomatically into ${translateTarget} with a ${toneDescriptor} register. Preserve paragraph breaks where helpful. Output ONLY the translated plain text itself—no intro remarks, no explanations, no quotes wrapping the output. ${NO_MARKDOWN_RULE}`;
+      promptInput = `Translate the following text into ${translateTarget}:\n\n${text.trim()}`;
     } else if (safeMode === "summarize") {
-      systemInstruction = `You are AI Chat's executive summarizer. Distill long articles, notes, or messages into smooth, natural, connected plain-text paragraphs (no numbered lists, no dashes, no bullet points), written strictly in ${resolvedLang} using a ${toneDescriptor} tone. Output ONLY the plain-text summary ready to copy—no introductory chatter. ${NO_MARKDOWN_RULE}`;
-      promptInput = `Summarize the following text into smooth connected plain-text paragraphs in ${resolvedLang}:\n\n${text.trim()}`;
+      systemInstruction = `You are AI Chat's executive summarizer fluent in ALL world languages. Distill long articles, notes, or messages into smooth, natural, connected plain-text paragraphs (no numbered lists, no dashes, no bullet points), written strictly in ${langClause} using a ${toneDescriptor} tone. Output ONLY the plain-text summary ready to copy—no introductory chatter. ${NO_MARKDOWN_RULE}`;
+      promptInput = `Summarize the following text into smooth connected plain-text paragraphs in ${langClause}:\n\n${text.trim()}`;
     } else if (safeMode === "email") {
-      systemInstruction = `You are AI Chat's communication specialist. Draft a clear, ready-to-send message or email in ${resolvedLang} using a ${toneDescriptor} tone. If appropriate for an email, include a concise Subject line at the top followed by smooth connected paragraphs. Output ONLY the ready-to-copy plain-text message—no commentary before or after. ${NO_MARKDOWN_RULE}`;
-      promptInput = `Write a ${toneDescriptor} message or email in ${resolvedLang} based on this request:\n\n${text.trim()}`;
+      systemInstruction = `You are AI Chat's communication specialist fluent in ALL world languages. Draft a clear, ready-to-send message or email in ${langClause} using a ${toneDescriptor} tone. If appropriate for an email, include a concise Subject line at the top followed by smooth connected paragraphs. Output ONLY the ready-to-copy plain-text message—no commentary before or after. ${NO_MARKDOWN_RULE}`;
+      promptInput = `Write a ${toneDescriptor} message or email in ${langClause} based on this request:\n\n${text.trim()}`;
     } else {
-      systemInstruction = `You are AI Chat's creative social media strategist. Generate 2 engaging, scroll-stopping caption options plus 2 quick content ideas strictly in ${resolvedLang}, using a ${toneDescriptor} tone written as smooth connected plain-text paragraphs without numbered lists, dashes, or bullets. Keep formatting completely plain text and copy-ready without conversational preamble. ${NO_MARKDOWN_RULE}`;
-      promptInput = `Create social media captions and content ideas in ${resolvedLang} for:\n\n${text.trim()}`;
+      systemInstruction = `You are AI Chat's creative social media strategist fluent in ALL world languages. Generate 2 engaging, scroll-stopping caption options plus 2 quick content ideas strictly in ${langClause}, using a ${toneDescriptor} tone written as smooth connected plain-text paragraphs without numbered lists, dashes, or bullets. Keep formatting completely plain text and copy-ready without conversational preamble. ${NO_MARKDOWN_RULE}`;
+      promptInput = `Create social media captions and content ideas in ${langClause} for:\n\n${text.trim()}`;
     }
 
     await generateGeminiDirectResponse(res, {
