@@ -8,7 +8,7 @@ import { GoogleGenAI, MediaResolution } from "@google/genai";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 const REQUEST_TIMEOUT_MS = 60000;
 
 const ai = new GoogleGenAI({
@@ -3002,7 +3002,13 @@ OUTPUT RULES:
     }
   };
 
-  const isProd = process.env.NODE_ENV === "production";
+  const distPath = path.resolve(__dirname, "dist");
+  const hasDist = fs.existsSync(distPath);
+  const isProd = process.env.NODE_ENV === "production" || hasDist;
+  if (isProd && !process.env.NODE_ENV) {
+    process.env.NODE_ENV = "production";
+  }
+
   if (!isProd) {
     const publicPath = path.resolve(__dirname, "public");
     if (fs.existsSync(publicPath)) {
@@ -3015,8 +3021,7 @@ OUTPUT RULES:
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.resolve(__dirname, "dist");
-    if (fs.existsSync(distPath)) {
+    if (hasDist) {
       app.use(express.static(distPath, { setHeaders: setPwaHeaders }));
       app.get("*", (req, res) => {
         if (
