@@ -278,13 +278,32 @@
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.45);
-}/* تفعيل التمرير السلس في تطبيق الأندرويد ومنع تداخل دائرة التحديث */
+  background: rgba(148, 163, 184, 0.45);/* إجبار تمرير الصفحة الرئيسية وإلغاء تعليق دائرة التحديث في الأندرويد */
 html, body, #root {
   height: auto !important;
-  min-height: 100vh !important;
-  overflow-y: auto !important;
+  min-height: 100% !important;
+  overflow-y: visible !important;
+  overflow-x: hidden !important;
   overscroll-behavior-y: none !important;
-  -webkit-overflow-scrolling: touch !important;
-  touch-action: pan-y !important;
 }
+
+.h-screen, .h-dvh, .min-h-screen, .min-h-dvh {
+  height: auto !important;
+  min-height: 100dvh !important;
+}
+
+.overflow-hidden {
+  overflow: visible !important;
+}
+
+header, nav {
+  position: sticky !important;
+  top: 0;
+  z-index: 50;
+}
+
+nav:last-of-type {
+  top: auto !important;
+  bottom: 0 !important;
+}
+
