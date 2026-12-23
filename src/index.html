@@ -38,7 +38,16 @@
     <link
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+Arabic:wght@400;500;700&display=swap"
       rel="stylesheet"
-    />
+    /><style>
+  html, body, #root, main {
+    overflow-y: auto !important;
+    height: auto !important;
+    min-height: 100dvh !important;
+    -webkit-overflow-scrolling: touch !important;
+    touch-action: pan-y !important;
+  }
+</style>
+
   </head>
   <body class="aura-app-bg antialiased">
     <div id="root"></div>
