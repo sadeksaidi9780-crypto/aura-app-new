@@ -43,20 +43,6 @@
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
 
-<!-- 2. إخفاء دائرة التحديث البيضاء وتفعيل التمرير السلس في تطبيق الأندرويد -->
-<style>
-  html, body {
-    overscroll-behavior-y: none !important;
-    touch-action: pan-y !important;
-  }
-</style>
-<script>
-  document.addEventListener('touchmove', function(e) {
-    if (e.target.closest('[class*="overflow-y"]')) {
-      e.stopPropagation();
-    }
-  }, { passive: false });
-</script>
 </head>
 <body class="aura-app-bg antialiased">
   <div id="root"></div>
