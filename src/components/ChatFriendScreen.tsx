@@ -1677,7 +1677,9 @@ export const ChatFriendScreen: React.FC<ChatFriendScreenProps> = ({
         {/* Messages Feed (starts directly beneath the main TopBar header) */}
         <div
           ref={feedContainerRef}
-          className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4"
+          className="flex-1 overflow-y-scroll p-4 sm:p-5 space-y-4"
+style={{ WebkitOverflowScrolling: "touch", touchAction: "pan-y", overscrollBehaviorY: "contain" }}
+
         >
           {messages.map((msg) => {
             const isUser = msg.role === "user";
