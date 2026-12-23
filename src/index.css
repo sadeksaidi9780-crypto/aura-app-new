@@ -279,4 +279,20 @@
 
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(148, 163, 184, 0.45);
+}/* تفعيل التمرير السلس في تطبيق الأندرويد ومنع تداخل دائرة التحديث */
+html, body, #root {
+  height: auto !important;
+  min-height: 100vh !important;
+  overflow-y: auto !important;
+  overscroll-behavior-y: none !important;
+  -webkit-overflow-scrolling: touch !important;
+  touch-action: pan-y !important;
 }
+
+main, .min-h-0, .h-screen, .overflow-hidden {
+  height: auto !important;
+  min-height: auto !important;
+  max-height: none !important;
+  overflow-y: visible !important;
+}
+
