@@ -67,5 +67,13 @@
   <body class="aura-app-bg antialiased">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+ 
+    <script>
+      document.addEventListener('touchmove', function(e) {
+        if (e.target.closest('[class*="overflow-y"]') || e.target.closest('main')) {
+          e.stopPropagation();
+        }
+      }, { passive: true });
+    </script>
   </body>
 </html>
