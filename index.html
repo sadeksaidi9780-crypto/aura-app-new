@@ -45,48 +45,17 @@
 
 <!-- 2. إخفاء دائرة التحديث البيضاء وتفعيل التمرير السلس في تطبيق الأندرويد -->
 <style>
-  html, body, #root {
-    height: 100% !important;
-    max-height: 100% !important;
-    overflow: hidden !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    overscroll-behavior: none !important;
-  }
-  main, [class*="overflow-y-auto"], [class*="chat"], [class*="messages"], .overflow-y-auto {
-    overflow-y: scroll !important;
-    -webkit-overflow-scrolling: touch !important;
+  html, body {
+    overscroll-behavior-y: none !important;
     touch-action: pan-y !important;
-    overscroll-behavior-y: contain !important;
   }
 </style>
 <script>
-(function() {
-  let startY = 0;
-  let activeScroller = null;
-
-  document.addEventListener('touchstart', function(e) {
-    startY = e.touches[0].clientY;
-    let el = e.target;
-    activeScroller = null;
-    while (el && el !== document.body) {
-      const style = window.getComputedStyle(el);
-      if ((style.overflowY === 'auto' || style.overflowY === 'scroll') && el.scrollHeight > el.clientHeight) {
-        activeScroller = el;
-        break;
-      }
-      el = el.parentElement;
-    }
-  }, { passive: true });
-
   document.addEventListener('touchmove', function(e) {
-    if (!activeScroller) return;
-    const currentY = e.touches[0].clientY;
-    const diff = startY - currentY;
-    activeScroller.scrollTop += diff;
-    startY = currentY;
-  }, { passive: true });
-})();
+    if (e.target.closest('[class*="overflow-y"]')) {
+      e.stopPropagation();
+    }
+  }, { passive: false });
 </script>
 </head>
 <body class="aura-app-bg antialiased">
@@ -94,4 +63,3 @@
   <script type="module" src="/src/main.tsx"></script>
 </body>
 </html>
-
