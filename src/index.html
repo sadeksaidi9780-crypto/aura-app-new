@@ -61,6 +61,38 @@
   </head>
   <body class="aura-app-bg antialiased">
     <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body> 
+    <script type="module" src="/src/main.tsx"></script> <script>
+(function() {
+  let startY = 0;
+  let activeScroller = null;
+
+  document.addEventListener('touchstart', function(e) {
+    startY = e.touches[0].clientY;
+    let el = e.target;
+    activeScroller = null;
+    while (el && el !== document.body) {
+      const style = window.getComputedStyle(el);
+      if ((style.overflowY === 'auto' || style.overflowY === 'scroll') && el.scrollHeight > el.clientHeight) {
+        activeScroller = el;
+        break;
+      }
+      el = el.parentElement;
+    }
+  }, { passive: true });
+
+  document.addEventListener('touchmove', function(e) {
+    if (!activeScroller) return;
+    const currentY = e.touches[0].clientY;
+    const diff = startY - currentY;
+    activeScroller.scrollTop += diff;
+    startY = currentY;
+  }, { passive: true });
+})();
+</script> </body>
 </html>
+
+
+  
+
+
+
