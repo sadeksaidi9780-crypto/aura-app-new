@@ -288,11 +288,3 @@ html, body, #root {
   -webkit-overflow-scrolling: touch !important;
   touch-action: pan-y !important;
 }
-
-main, .min-h-0, .h-screen, .overflow-hidden {
-  height: auto !important;
-  min-height: auto !important;
-  max-height: none !important;
-  overflow-y: visible !important;
-}
-
