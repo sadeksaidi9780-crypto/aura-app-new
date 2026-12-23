@@ -38,8 +38,32 @@
     <link
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+Arabic:wght@400;500;700&display=swap"
       rel="stylesheet"
-    />
-  </head>
+    /> <!-- 1. ضمان وصول التحديثات الجديدة لجميع المستخدمين فوراً -->
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+<meta http-equiv="Pragma" content="no-cache" />
+<meta http-equiv="Expires" content="0" />
+
+<!-- 2. إخفاء دائرة التحديث البيضاء وتفعيل التمرير السلس في تطبيق الأندرويد -->
+<style>
+  html, body {
+    overscroll-behavior-y: none !important;
+    overflow-x: hidden !important;
+    height: auto !important;
+    min-height: 100vh !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    touch-action: pan-y !important;
+  }
+
+  /* تفعيل التمرير في حاويات المحادثة ومنع تداخل السحب للتحديث */
+  #root, main, [class*="overflow-y-auto"], [class*="chat"], [class*="messages"] {
+    overscroll-behavior-y: contain !important;
+    -webkit-overflow-scrolling: touch !important;
+    touch-action: pan-y !important;
+  }
+</style>
+
+  </head> 
   <body class="aura-app-bg antialiased">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
