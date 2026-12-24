@@ -18,18 +18,19 @@ export const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose }) => 
     setLoading(true);
 
     const data = {
-      service_id: 'YOUR_SERVICE_ID',
-      template_id: 'YOUR_TEMPLATE_ID',
-      user_id: 'YOUR_PUBLIC_KEY',
+      service_id: 'service_tq0krb2',
+      template_id: 'template_vcsk269',
+      user_id: 'A_RXZPfUWvoBn-4Q8',
       template_params: {
-        app_name: 'Aura AI',
-        user_reason: reason,
-        user_details: details || 'لا توجد تفاصيل إضافية',
+        name: 'مستخدم Aura AI',
+        email: 'sadeksaidi9780@gmail.com',
+        title: `بلاغ جديد: ${reason}`,
+        message: `السبب: ${reason}\nالتفاصيل: ${details || 'لا توجد تفاصيل إضافية'}`,
       }
     };
 
-    try {
-      const response = await fetch('https://emailjs.com', {
+    try { const response = await fetch('https://emailjs.com', {
+
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
