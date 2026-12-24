@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, ChevronUp, Globe, Palette, Scan, X } from "lucide-react";
 import { findLanguageOption } from "../data/worldLanguages";
-import { getTranslations } from "../i18n";
+import { getTranslations } from "../i18n";import { Flag } from "lucide-react";
+import { ReportModal } from "./ReportModal";
+
 import { AppTab } from "../types";
 import {
   StoredThemeSettings,
