@@ -43,6 +43,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   const [isLangModalOpen, setIsLangModalOpen] = useState(false);
   const [isColorPickerOpen, setIsColorPickerOpen] = useState(false);
   const headerWrapperRef = useRef<HTMLDivElement | null>(null);
+  const [isReportModalOpen, setIsReportModalOpen] = useState(false);
+
 
   const t = getTranslations(selectedLanguage);
   const themeCopy = getThemeCopy(selectedLanguage);
