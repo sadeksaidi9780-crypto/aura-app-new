@@ -147,6 +147,16 @@ export const TopBar: React.FC<TopBarProps> = ({
                   <ChevronDown className="hidden sm:block w-3 h-3 shrink-0" />
                 )}
               </button>
+                        <button
+            type="button"
+            onClick={() => setIsReportModalOpen(true)}
+            aria-label="إبلاغ"
+            title="إبلاغ عن محتوى أو مشكلة"
+            className="h-8 sm:h-9 px-2.5 rounded-full text-[9.5px] min-[390px]:text-[11px] sm:text-xs font-medium flex items-center gap-1.5 transition-all shrink-0 aura-btn-secondary hover:opacity-90 text-red-400"
+          >
+            <Flag className="w-3.5 h-3.5 shrink-0" />
+            <span>إبلاغ</span>
+          </button>
 
               <button
                 type="button"
