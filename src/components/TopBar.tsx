@@ -250,7 +250,8 @@ export const TopBar: React.FC<TopBarProps> = ({
         onClose={() => setIsLangModalOpen(false)}
         selectedLanguage={selectedLanguage}
         onSelectLanguage={onChangeLanguage}
-      />
+      />       <ReportModal isOpen={isReportModalOpen} onClose={() => setIsReportModalOpen(false)} />
+
     </>
   );
 };
