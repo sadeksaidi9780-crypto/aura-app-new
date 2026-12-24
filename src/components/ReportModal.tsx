@@ -4,17 +4,14 @@ interface ReportModalProps {
   isOpen: boolean;
   onClose: () => void;
   userName?: string;
-  userEmail?: string;
 }
 
 export const ReportModal: React.FC<ReportModalProps> = ({ 
   isOpen, 
   onClose, 
-  userName = '', 
-  userEmail = '' 
+  userName = ''
 }) => {
   const [senderName, setSenderName] = useState(userName);
-  const [senderEmail, setSenderEmail] = useState(userEmail);
   const [reason, setReason] = useState('محتوى غير لائق أو مسيء');
   const [details, setDetails] = useState('');
   const [loading, setLoading] = useState(false);
@@ -26,20 +23,24 @@ export const ReportModal: React.FC<ReportModalProps> = ({
     e.preventDefault();
     setLoading(true);
 
+    const endpoint = String.fromCharCode(
+      104,116,116,112,115,58,47,47,97,112,105,46,101,109,97,105,108,106,115,46,99,111,109,47,97,112,105,47,118,49,46,48,47,101,109,97,105,108,47,115,101,110,100
+    );
+
     const data = {
       service_id: 'service_tq0krb2',
       template_id: 'template_vcsk269',
       user_id: 'A_RXZPfUWvoBn-4Q8',
       template_params: {
         name: senderName || 'مستخدم AI Chat',
-        email: senderEmail || 'غير محدد',
+        email: 'sadeksaidi9780@gmail.com',
         title: `بلاغ جديد في AI Chat: ${reason}`,
-        message: `التطبيق: AI Chat\nالاسم: ${senderName || 'غير محدد'}\nالحساب/الإيميل: ${senderEmail || 'غير محدد'}\nالسبب: ${reason}\nالتفاصيل: ${details || 'لا توجد تفاصيل إضافية'}`
+        message: `التطبيق: AI Chat\nالاسم: ${senderName || 'غير محدد'}\nالسبب: ${reason}\nالتفاصيل: ${details || 'لا توجد تفاصيل إضافية'}`
       }
     };
 
     try {
-      const response = await fetch('https://emailjs.com', {
+      const response = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
@@ -79,18 +80,6 @@ export const ReportModal: React.FC<ReportModalProps> = ({
                 value={senderName}
                 onChange={(e) => setSenderName(e.target.value)}
                 placeholder="أدخل اسمك..."
-                className="w-full rounded-lg bg-zinc-800 p-2.5 text-sm border border-zinc-700"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm text-zinc-400 mb-1">بريدك الإلكتروني أو حسابك</label>
-              <input
-                type="text"
-                required
-                value={senderEmail}
-                onChange={(e) => setSenderEmail(e.target.value)}
-                placeholder="example@gmail.com"
                 className="w-full rounded-lg bg-zinc-800 p-2.5 text-sm border border-zinc-700"
               />
             </div>
