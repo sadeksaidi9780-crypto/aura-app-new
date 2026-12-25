@@ -147,16 +147,32 @@ export const TopBar: React.FC<TopBarProps> = ({
                   <ChevronDown className="hidden sm:block w-3 h-3 shrink-0" />
                 )}
               </button>
-                        <button
-            type="button"
-            onClick={() => setIsReportModalOpen(true)}
-            aria-label="إبلاغ"
-            title="إبلاغ عن محتوى أو مشكلة"
-            className="h-8 sm:h-9 px-2.5 rounded-full text-[9.5px] min-[390px]:text-[11px] sm:text-xs font-medium flex items-center gap-1.5 transition-all shrink-0 aura-btn-secondary hover:opacity-90 text-red-400"
-          >
-            <Flag className="w-3.5 h-3.5 shrink-0" />
-            <span>إبلاغ</span>
-          </button>
+                                      <button
+                type="button"
+                onClick={() => setIsReportModalOpen(true)}
+                aria-label={t.langCode.startsWith("ar") ? "إبلاغ" : t.langCode.startsWith("fr") ? "Signaler" : t.langCode.startsWith("es") ? "Reportar" : t.langCode.startsWith("de") ? "Melden" : t.langCode.startsWith("tr") ? "Bildir" : t.langCode.startsWith("ru") ? "Жалоба" : t.langCode.startsWith("zh") ? "举报" : "Report"}
+                title={t.langCode.startsWith("ar") ? "إبلاغ عن محتوى أو مشكلة" : t.langCode.startsWith("fr") ? "Signaler un problème" : t.langCode.startsWith("es") ? "Reportar un problema" : "Report an issue"}
+                className="h-8 sm:h-9 px-2.5 rounded-full text-[9.5px] min-[390px]:text-[11px] sm:text-xs font-medium flex items-center gap-1 aura-btn-secondary hover:opacity-90 shrink-0"
+              >
+                <Flag className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {t.langCode.startsWith("ar")
+                    ? "إبلاغ"
+                    : t.langCode.startsWith("fr")
+                    ? "Signaler"
+                    : t.langCode.startsWith("es")
+                    ? "Reportar"
+                    : t.langCode.startsWith("de")
+                    ? "Melden"
+                    : t.langCode.startsWith("tr")
+                    ? "Bildir"
+                    : t.langCode.startsWith("ru")
+                    ? "Жалоба"
+                    : t.langCode.startsWith("zh")
+                    ? "举报"
+                    : "Report"}
+                </span>
+              </button>
 
               <button
                 type="button"
