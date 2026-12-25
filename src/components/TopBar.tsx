@@ -256,16 +256,21 @@ export const TopBar: React.FC<TopBarProps> = ({
               </div>
             </div>
           </div>
-        )}
-      </div>
+        )}       </div>
 
       <LanguagePickerModal
         isOpen={isLangModalOpen}
         onClose={() => setIsLangModalOpen(false)}
         selectedLanguage={selectedLanguage}
         onSelectLanguage={onChangeLanguage}
-      />       <ReportModal isOpen={isReportModalOpen} onClose={() => setIsReportModalOpen(false)} />
+      />
 
+      <ReportModal
+        isOpen={isReportModalOpen}
+        onClose={() => setIsReportModalOpen(false)}
+        selectedLanguage={selectedLanguage}
+      />
     </>
   );
 };
+
