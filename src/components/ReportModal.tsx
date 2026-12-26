@@ -182,41 +182,32 @@ const REPORT_TRANSLATIONS: Record<string, {
     errorMsg: '发送报告时出错，请重试。',
     networkError: '无法连接到服务器。'
   }
-};
-
-export const ReportModal: React.FC<ReportModalProps> = ({ 
-  isOpen, 
-  onClose, 
+};export const ReportModal: React.FC<ReportModalProps> = ({
+  isOpen,
+  onClose,
   userName = '',
   selectedLanguage = 'en'
 }) => {
-                <button
-                type="button"
-                onClick={() => setIsReportModalOpen(true)}
-                aria-label={t.langCode.startsWith("ar") ? "إبلاغ" : t.langCode.startsWith("fr") ? "Signaler" : t.langCode.startsWith("es") ? "Reportar" : t.langCode.startsWith("de") ? "Melden" : t.langCode.startsWith("tr") ? "Bildir" : t.langCode.startsWith("ru") ? "Жалоба" : t.langCode.startsWith("zh") ? "举报" : "Report"}
-                title={t.langCode.startsWith("ar") ? "إبلاغ عن محتوى أو مشكلة" : t.langCode.startsWith("fr") ? "Signaler un problème" : t.langCode.startsWith("es") ? "Reportar un problema" : "Report an issue"}
-                className="h-8 sm:h-9 px-2.5 rounded-full text-[9.5px] min-[390px]:text-[11px] sm:text-xs font-medium flex items-center gap-1 aura-btn-secondary hover:opacity-90 shrink-0"
-              >
-                <Flag className="w-3.5 h-3.5 shrink-0" />
-                <span>
-                  {t.langCode.startsWith("ar")
-                    ? "إبلاغ"
-                    : t.langCode.startsWith("fr")
-                    ? "Signaler"
-                    : t.langCode.startsWith("es")
-                    ? "Reportar"
-                    : t.langCode.startsWith("de")
-                    ? "Melden"
-                    : t.langCode.startsWith("tr")
-                    ? "Bildir"
-                    : t.langCode.startsWith("ru")
-                    ? "Жалоба"
-                    : t.langCode.startsWith("zh")
-                    ? "举报"
-                    : "Report"}
-                </span>
-              </button>
+  const normalizeLang = (lang: string): string => {
+    const l = (lang || 'en').toLowerCase().trim();
+    if (l.startsWith('ar') || l.includes('arab')) return 'ar';
+    if (l.startsWith('fr') || l.includes('fren')) return 'fr';
+    if (l.startsWith('es') || l.includes('span')) return 'es';
+    if (l.startsWith('de') || l.includes('germ')) return 'de';
+    if (l.startsWith('tr') || l.includes('turk')) return 'tr';
+    if (l.startsWith('ru') || l.includes('russ')) return 'ru';
+    if (l.startsWith('zh') || l.includes('chin')) return 'zh';
+    if (l.startsWith('it') || l.includes('ital')) return 'it';
+    if (l.startsWith('pt') || l.includes('port')) return 'pt';
+    if (l.startsWith('ja') || l.includes('japa')) return 'ja';
+    if (l === 'auto') {
+      const nav = (navigator.language || 'en').toLowerCase();
+      return nav.slice(0, 2);
+    }
+    return l.slice(0, 2);
+  };
 
+  const langCode = normalizeLang(selectedLanguage);
   const t = REPORT_TRANSLATIONS[langCode] || REPORT_TRANSLATIONS['en'];
   const isRtl = ['ar', 'ur', 'fa', 'he', 'ps', 'ku'].includes(langCode);
 
