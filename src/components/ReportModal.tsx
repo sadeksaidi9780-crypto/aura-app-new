@@ -39,7 +39,7 @@ const REPORT_TRANSLATIONS: Record<string, {
     submitBtn: 'إرسال البلاغ',
     submittingBtn: 'جاري الإرسال...',
     cancelBtn: 'إلغاء',
-    successMsg: 'تم إرسال بلاغك بنجاح، شكرًا لك!',
+    successMsg: 'تم إرسال بلاغك بنجاح، شكراً لك!',
     errorMsg: 'حدث خطأ أثناء إرسال البلاغ، حاول مرة أخرى.',
     networkError: 'تعذر الاتصال بالخادم.'
   },
@@ -70,8 +70,8 @@ const REPORT_TRANSLATIONS: Record<string, {
     reasonLabel: 'Raison du signalement',
     reasons: [
       'Contenu inapproprié ou offensant',
-      'Erreur dans les réponses de l’IA',
-      'Problème technique dans l’application',
+      "Erreur dans les réponses de l'IA",
+      "Problème technique dans l'application",
       'Autre'
     ],
     detailsLabel: 'Détails supplémentaires (facultatif)',
@@ -80,14 +80,14 @@ const REPORT_TRANSLATIONS: Record<string, {
     submittingBtn: 'Envoi en cours...',
     cancelBtn: 'Annuler',
     successMsg: 'Votre signalement a été envoyé avec succès, merci !',
-    errorMsg: 'Une erreur s’est produite lors de l’envoi, veuillez réessayer.',
+    errorMsg: "Une erreur s'est produite lors de l'envoi, veuillez réessayer.",
     networkError: 'Impossible de se connecter au serveur.'
   },
   es: {
-    title: 'Informar de un problema o contenido',
+    title: 'Reportar un problema o contenido',
     nameLabel: 'Tu nombre',
-    namePlaceholder: 'Introduce tu nombre...',
-    reasonLabel: 'Motivo del informe',
+    namePlaceholder: 'Ingresa tu nombre...',
+    reasonLabel: 'Motivo del reporte',
     reasons: [
       'Contenido inapropiado u ofensivo',
       'Error en las respuestas de la IA',
@@ -96,11 +96,11 @@ const REPORT_TRANSLATIONS: Record<string, {
     ],
     detailsLabel: 'Detalles adicionales (opcional)',
     detailsPlaceholder: 'Describe el problema aquí...',
-    submitBtn: 'Enviar informe',
+    submitBtn: 'Enviar reporte',
     submittingBtn: 'Enviando...',
     cancelBtn: 'Cancelar',
-    successMsg: 'Tu informe se ha enviado correctamente, ¡gracias!',
-    errorMsg: 'Ocurrió un error al enviar el informe, inténtalo de nuevo.',
+    successMsg: 'Tu reporte ha sido enviado con éxito, ¡gracias!',
+    errorMsg: 'Ocurrió un error al enviar el reporte, inténtalo de nuevo.',
     networkError: 'No se pudo conectar con el servidor.'
   },
   de: {
@@ -121,7 +121,7 @@ const REPORT_TRANSLATIONS: Record<string, {
     cancelBtn: 'Abbrechen',
     successMsg: 'Ihre Meldung wurde erfolgreich gesendet, vielen Dank!',
     errorMsg: 'Beim Senden der Meldung ist ein Fehler aufgetreten.',
-    networkError: 'Verbindung zum Server fehlgeschlagen.'
+    networkError: 'Verbindung zum Server nicht möglich.'
   },
   tr: {
     title: 'Sorun veya İçerik Bildir',
@@ -134,14 +134,14 @@ const REPORT_TRANSLATIONS: Record<string, {
       'Uygulamada teknik sorun',
       'Diğer'
     ],
-    detailsLabel: 'Ek Ayrıntılar (İsteğe bağlı)',
+    detailsLabel: 'Ek Detaylar (İsteğe bağlı)',
     detailsPlaceholder: 'Sorunu buraya açıklayın...',
     submitBtn: 'Raporu Gönder',
     submittingBtn: 'Gönderiliyor...',
     cancelBtn: 'İptal',
     successMsg: 'Raporunuz başarıyla gönderildi, teşekkürler!',
     errorMsg: 'Rapor gönderilirken bir hata oluştu, lütfen tekrar deneyin.',
-    networkError: 'Sunucuya bağlanılamadı.'
+    networkError: 'Sunucuya bağlanılamıyor.'
   },
   ru: {
     title: 'Сообщить о проблеме или контенте',
@@ -183,30 +183,14 @@ const REPORT_TRANSLATIONS: Record<string, {
     errorMsg: '发送报告时出错，请重试。',
     networkError: '无法连接到服务器。'
   }
-};export const ReportModal: React.FC<ReportModalProps> = ({
+};
+
+export const ReportModal: React.FC<ReportModalProps> = ({
   isOpen,
   onClose,
   userName = '',
   selectedLanguage = 'en'
 }) => {
-  const normalizeLang = (lang: string): string => {
-    const l = (lang || 'en').toLowerCase().trim();
-    if (l.startsWith('ar') || l.includes('arab')) return 'ar';
-    if (l.startsWith('fr') || l.includes('fren')) return 'fr';
-    if (l.startsWith('es') || l.includes('span')) return 'es';
-    if (l.startsWith('de') || l.includes('germ')) return 'de';
-    if (l.startsWith('tr') || l.includes('turk')) return 'tr';
-    if (l.startsWith('ru') || l.includes('russ')) return 'ru';
-    if (l.startsWith('zh') || l.includes('chin')) return 'zh';
-    if (l.startsWith('it') || l.includes('ital')) return 'it';
-    if (l.startsWith('pt') || l.includes('port')) return 'pt';
-    if (l.startsWith('ja') || l.includes('japa')) return 'ja';
-    if (l === 'auto') {
-      const nav = (navigator.language || 'en').toLowerCase();
-      return nav.slice(0, 2);
-    }
-    return l.slice(0, 2);
-  };
   const opt = findLanguageOption(selectedLanguage);
   const rawCode = (!opt || opt.id === 'auto')
     ? (navigator.language || 'en')
@@ -216,14 +200,109 @@ const REPORT_TRANSLATIONS: Record<string, {
   const t = REPORT_TRANSLATIONS[langCode] || REPORT_TRANSLATIONS['en'];
   const isRtl = ['ar', 'ur', 'fa', 'he', 'ps', 'ku'].includes(langCode);
 
+  const [senderName, setSenderName] = useState(userName);
+  const [reason, setReason] = useState(t.reasons[0]);
+  const [details, setDetails] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [sent, setSent] = useState(false);
+
+  useEffect(() => {
+    setReason(t.reasons[0]);
+  }, [langCode]);
+
+  if (!isOpen) return null;
+
+  const handleSendReport = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+
+    const endpoint = String.fromCharCode(
+      104,116,116,112,115,58,47,47,97,112,105,46,101,109,97,105,108,106,115,46,99,111,109,47,97,112,105,47,118,49,46,48,47,101,109,97,105,108,47,115,101,110,100
+    );
+
+    const data = {
+      service_id: 'service_tq0krb2',
+      template_id: 'template_vcsk269',
+      user_id: 'A_RXZPfUwvoBn-4Q8',
+      template_params: {
+        name: senderName || 'مستخدم AI Chat',
+        email: 'sadeksaidi9780@gmail.com',
+        title: `بلاغ جديد في AI Chat (${langCode.toUpperCase()}): ${reason}`,
+        message: `التطبيق: AI Chat\nاللغة: ${langCode}\nالاسم: ${senderName || 'غير محدد'}\nالسبب: ${reason}\nالتفاصيل: ${details || 'لا توجد تفاصيل إضافية'}`
+      }
+    };
+
+    try {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+
+      if (response.ok) {
+        setSent(true);
+        setTimeout(() => {
+          setSent(false);
+          setDetails('');
+          onClose();
+        }, 2000);
+      } else {
+        alert(t.errorMsg);
+      }
+    } catch {
+      alert(t.networkError);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div
+      dir={isRtl ? 'rtl' : 'ltr'}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+    >
+      <div className="w-full max-w-md rounded-2xl bg-zinc-900 border border-zinc-800 p-6 text-white shadow-2xl">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-bold text-red-400">{t.title}</h3>
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-zinc-400 hover:text-white text-xl font-bold px-2"
+            aria-label="Close"
+          >
+            ×
+          </button>
+        </div>
+
+        {sent ? (
+          <div className="py-8 text-center text-green-400 font-semibold">
+            {t.successMsg}
+          </div>
+        ) : (
+          <form onSubmit={handleSendReport} className="space-y-4">
+            <div>
+              <label className="block text-sm text-zinc-400 mb-1">{t.nameLabel}</label>
+              <input
+                type="text"
+                value={senderName}
+                onChange={(e) => setSenderName(e.target.value)}
+                placeholder={t.namePlaceholder}
+                className="w-full rounded-lg bg-zinc-800 p-2.5 text-sm border border-zinc-700 focus:outline-none focus:border-red-400"
+              />
+            </div>
+
+            <div>
               <label className="block text-sm text-zinc-400 mb-1">{t.reasonLabel}</label>
               <select
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
-                className="w-full rounded-lg bg-zinc-800 p-2.5 text-sm border border-zinc-700"
+                className="w-full rounded-lg bg-zinc-800 p-2.5 text-sm border border-zinc-700 focus:outline-none focus:border-red-400"
               >
                 {t.reasons.map((r, index) => (
-                  <option key={index} value={r}>{r}</option>
+                
+                  <option key={index} value={r}>
+                    {r}
+                  </option>
                 ))}
               </select>
             </div>
@@ -235,7 +314,29 @@ const REPORT_TRANSLATIONS: Record<string, {
                 value={details}
                 onChange={(e) => setDetails(e.target.value)}
                 placeholder={t.detailsPlaceholder}
-                className="w-full rounded-lg bg-zinc-800 p-2.5 text-sm border border-zinc-700"
+                className="w-full rounded-lg bg-zinc-800 p-2.5 text-sm border border-zinc-700 focus:outline-none focus:border-red-400"
               />
             </div>
 
+            <div className="flex justify-end gap-3 pt-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-lg bg-zinc-800 px-4 py-2 text-sm text-zinc-300 hover:bg-zinc-700"
+              >
+                {t.cancelBtn}
+              </button>
+              <button
+                type="submit"
+                disabled={loading}
+                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-500 disabled:opacity-50"
+              >
+                {loading ? t.submittingBtn : t.submitBtn}
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+};
