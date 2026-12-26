@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { findLanguageOption } from '../data/worldLanguages';
 
 interface ReportModalProps {
   isOpen: boolean;
@@ -206,89 +207,15 @@ const REPORT_TRANSLATIONS: Record<string, {
     }
     return l.slice(0, 2);
   };
+  const opt = findLanguageOption(selectedLanguage);
+  const rawCode = (!opt || opt.id === 'auto')
+    ? (navigator.language || 'en')
+    : (opt.bcp47 || opt.id || selectedLanguage);
+  const langCode = rawCode.toLowerCase().slice(0, 2);
 
-  const langCode = normalizeLang(selectedLanguage);
   const t = REPORT_TRANSLATIONS[langCode] || REPORT_TRANSLATIONS['en'];
   const isRtl = ['ar', 'ur', 'fa', 'he', 'ps', 'ku'].includes(langCode);
 
-  const [senderName, setSenderName] = useState(userName);
-  const [reason, setReason] = useState(t.reasons[0]);
-  const [details, setDetails] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [sent, setSent] = useState(false);
-
-  useEffect(() => {
-    setReason(t.reasons[0]);
-  }, [langCode]);
-
-  if (!isOpen) return null;
-
-  const handleSendReport = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-
-    const endpoint = String.fromCharCode(
-      104,116,116,112,115,58,47,47,97,112,105,46,101,109,97,105,108,106,115,46,99,111,109,47,97,112,105,47,118,49,46,48,47,101,109,97,105,108,47,115,101,110,100
-    );
-
-    const data = {
-      service_id: 'service_tq0krb2',
-      template_id: 'template_vcsk269',
-      user_id: 'A_RXZPfUWvoBn-4Q8',
-      template_params: {
-        name: senderName || 'مستخدم AI Chat',
-        email: 'sadeksaidi9780@gmail.com',
-        title: `بلاغ جديد في AI Chat (${langCode.toUpperCase()}): ${reason}`,
-        message: `التطبيق: AI Chat\nاللغة: ${langCode}\nالاسم: ${senderName || 'غير محدد'}\nالسبب: ${reason}\nالتفاصيل: ${details || 'لا توجد تفاصيل إضافية'}`
-      }
-    };
-
-    try {
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      });
-
-      if (response.ok) {
-        setSent(true);
-        setTimeout(() => {
-          setSent(false);
-          setDetails('');
-          onClose();
-        }, 1500);
-      } else {
-        alert(t.errorMsg);
-      }
-    } catch (error) {
-      alert(t.networkError);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" dir={isRtl ? 'rtl' : 'ltr'}>
-      <div className="w-full max-w-md rounded-2xl bg-zinc-900 p-5 text-white shadow-xl border border-zinc-800">
-        <h3 className="text-lg font-bold mb-3">{t.title}</h3>
-        
-        {sent ? (
-          <p className="text-green-400 text-center py-6 font-medium">{t.successMsg}</p>
-        ) : (
-          <form onSubmit={handleSendReport} className="space-y-4">
-            <div>
-              <label className="block text-sm text-zinc-400 mb-1">{t.nameLabel}</label>
-              <input
-                type="text"
-                required
-                value={senderName}
-                onChange={(e) => setSenderName(e.target.value)}
-                placeholder={t.namePlaceholder}
-                className="w-full rounded-lg bg-zinc-800 p-2.5 text-sm border border-zinc-700"
-              />
-            </div>
-
-            <div>
               <label className="block text-sm text-zinc-400 mb-1">{t.reasonLabel}</label>
               <select
                 value={reason}
