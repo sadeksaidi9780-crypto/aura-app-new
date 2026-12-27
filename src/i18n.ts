@@ -714,8 +714,10 @@ const FR: AppTranslations = {
   },
   topBar: {
     languageLabel: "Langue",
-    smartLensLabel: "Capturer & Comprendre",
-    chatColorsLabel: "Couleurs du chat",
+    smartLensLabel: "Scanner",
+chatColorsLabel: "Thème",
+
+    
     fullScreenThemeTitle: "Thème d'écran complet",
   },
   unlockModal: {
