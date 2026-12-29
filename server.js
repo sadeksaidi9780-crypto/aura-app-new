@@ -268,14 +268,14 @@ async function generateGeminiDirectResponse(res, params) {
   let timedOut = false;
   try {
     const fullInstruction = params.skipGrounding ? params.systemInstruction : `${params.systemInstruction}
-
 ${NO_MARKDOWN_RULE}`;
-    const baseCascade = params.skipGrounding ? [
-      { model: "gemini-2.5-flash", withGrounding: false, zeroThinking: true },
-      { model: "gemini-2.5-flash", withGrounding: false, zeroThinking: false },
-      { model: "gemini-3.5-flash-lite", withGrounding: false },
-      { model: "gemini-helium", withGrounding: false }
-    ] : FAST_MODEL_CASCADE;
+  const baseCascade = params.skipGrounding ? [
+    { model: "gemini-2.5-flash", withGrounding: true, zeroThinking: true },
+    { model: "gemini-2.5-flash", withGrounding: true, zeroThinking: false },
+    { model: "gemini-3.5-flash-lite", withGrounding: false },
+    { model: "gemini-helium", withGrounding: false }
+  ] : FAST_MODEL_CASCADE;
+
     const preferredStep = cachedFastStep && (!params.skipGrounding || !cachedFastStep.withGrounding) ? cachedFastStep : null;
     const orderedSteps = preferredStep ? [
       preferredStep,
